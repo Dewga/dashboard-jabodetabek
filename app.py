@@ -736,15 +736,30 @@ def render_price_per_sqm(market):
                f"Jumlah listing: {counts}. Wilayah dengan kurang dari {SMALL_SAMPLE} listing belum cukup untuk dibandingkan.")
 
 
+def render_budget_ranking(market, low, high, title, suffix):
+    in_range = market.loc[market.Harga_Rp.gt(low) & market.Harga_Rp.le(high)]
+    breakdown = budget_breakdown(market, in_range)
+    by_share = breakdown.iloc[0]
+    by_count = breakdown.sort_values("matches", ascending=False, kind="stable").iloc[0]
+    with st.container(key=f"insight-ranking{suffix}"):
+        st.subheader(title)
+        count, share = st.columns(2, gap="small")
+        with count, st.container(key=f"insight-count{suffix}", height="stretch"):
+            st.markdown("#### Menurut jumlah")
+            st.metric(by_count.Kota, f"{number(by_count.matches)} listing")
+            st.caption(f"Dari {number(by_count.total)} listing di {by_count.Kota}.")
+        with share, st.container(key=f"insight-share{suffix}", height="stretch"):
+            st.markdown("#### Menurut persentase")
+            st.metric(by_share.Kota, percent(by_share.share))
+            st.caption(f"{number(by_share.matches)} dari {number(by_share.total)} listing di {by_share.Kota}.")
+
+
 def render_findings(market):
     with st.container(key="page-intro"):
         st.title("Temuan")
         st.caption("Bagaimana pilihan rumah berubah saat anggaran bertambah.")
     prices = market.Harga_Rp
     at_500, at_1000 = (int(prices.le(price).sum()) for price in (500e6, 1e9))
-    at_start = budget_breakdown(market, market.loc[prices.le(500e6)])
-    by_share = at_start.iloc[0]
-    by_count = at_start.sort_values("matches", ascending=False, kind="stable").iloc[0]
     ranges = [label for label, _, _ in BUDGET_TIERS]
     gains = [int((prices.gt(low) & prices.le(high)).sum()) for _, low, high in BUDGET_TIERS]
     with st.container(key="insight-budget"):
@@ -764,17 +779,8 @@ def render_findings(market):
                         alt="Tambahan listing pada setiap kenaikan anggaran Rp250 juta, dari Rp0 sampai Rp1 miliar")
         st.caption(f"Sampai Rp500 juta ada {number(at_500)} listing ({percent(at_500 / len(market))} dari semua listing). "
                    f"Sampai Rp1 miliar jumlahnya menjadi {number(at_1000)} ({percent(at_1000 / len(market))}).")
-    with st.container(key="insight-ranking"):
-        st.subheader("Pilihan terbanyak hingga Rp500 juta")
-        count, share = st.columns(2, gap="small")
-        with count, st.container(key="insight-count", height="stretch"):
-            st.markdown("#### Menurut jumlah")
-            st.metric(by_count.Kota, f"{number(by_count.matches)} listing")
-            st.caption(f"Dari {number(by_count.total)} listing di {by_count.Kota}.")
-        with share, st.container(key="insight-share", height="stretch"):
-            st.markdown("#### Menurut persentase")
-            st.metric(by_share.Kota, percent(by_share.share))
-            st.caption(f"{number(by_share.matches)} dari {number(by_share.total)} listing di {by_share.Kota}.")
+    render_budget_ranking(market, 0, 500e6, "Pilihan terbanyak Rp0–500 juta", "")
+    render_budget_ranking(market, 500e6, 1e9, "Pilihan terbanyak Rp500 juta–Rp1 miliar", "-mid")
     with st.container(key="insight-tiers"):
         st.subheader("Seperti apa rumah di tiap rentang anggaran")
         st.table(tier_profile(market), hide_index=True, border="horizontal")
