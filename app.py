@@ -29,6 +29,7 @@ CHART_SURFACE = "#29343A"
 DATA_SOURCE_NAME = "pashouses.id"
 DATA_SOURCE_URL = "https://pashouses.id/"
 DATA_SCRAPE_DATE = "2 September 2026"
+DATA_SOURCE_LOGO = ROOT / "static" / "pashouses_icon.png"
 
 
 def number(value):
@@ -446,6 +447,13 @@ def render_overview(market):
         st.title("Potret Harga Rumah Jabodetabek")
         st.caption("Harga penawaran rumah sekunder")
         st.button("Jelajahi anggaran", type="primary", key="explore-cta", on_click=open_budget_exploration)
+        with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+            if DATA_SOURCE_LOGO.exists():
+                st.image(str(DATA_SOURCE_LOGO), width=32)
+            st.caption(
+                f"Sumber: [{DATA_SOURCE_NAME}]({DATA_SOURCE_URL}), data dikumpulkan (scraping) pada {DATA_SCRAPE_DATE}. "
+                "Satu baris mewakili satu listing rumah sekunder. Harga adalah harga penawaran, bukan harga transaksi."
+            )
     metrics([
         ("Listing berharga valid", len(market), number),
         ("Wilayah", market.Kota.nunique(), number),
@@ -480,10 +488,6 @@ def render_overview(market):
     lower, upper = market.Harga_Rp.quantile([.25, .75])
     with st.container(key="overview-notes"):
         st.caption(f"50% harga tengah {rupiah(lower)}–{rupiah(upper)}")
-        st.caption(
-            f"Sumber: [{DATA_SOURCE_NAME}]({DATA_SOURCE_URL}), data dikumpulkan (scraping) pada {DATA_SCRAPE_DATE}. "
-            "Satu baris mewakili satu listing rumah sekunder. Harga adalah harga penawaran, bukan harga transaksi."
-        )
 
 
 @st.cache_resource(show_spinner=False, max_entries=2)
