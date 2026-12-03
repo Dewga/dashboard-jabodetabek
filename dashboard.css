@@ -133,7 +133,7 @@
     .st-key-kpi-0, .st-key-kpi-1, .st-key-kpi-2, .st-key-data-distribution, .st-key-data-coverage,
     .st-key-explore-filters, .st-key-budget-chart, .st-key-budget-ranking, .st-key-size-chart, .st-key-room-chart,
     .st-key-listing-panel, .st-key-model-scenario, .st-key-model-estimate, .st-key-model-evaluation,
-    .st-key-insight-budget, .st-key-insight-ranking, .st-key-insight-tiers, .st-key-insight-sqm,
+    .st-key-insight-budget, .st-key-insight-ranking, .st-key-insight-ranking-mid, .st-key-insight-tiers, .st-key-insight-sqm,
     .st-key-insight-notes, .st-key-similar_panel
 ) {
     display: flex;
@@ -259,7 +259,8 @@
 
 .st-key-dash-main :is(
     .st-key-room-reveal, .st-key-room-steady, .st-key-size-plot, .st-key-scenario-result, .st-key-model-scatter,
-    .st-key-validation-error, .st-key-test-error, .st-key-insight-count, .st-key-insight-share
+    .st-key-validation-error, .st-key-test-error, .st-key-insight-count, .st-key-insight-share,
+    .st-key-insight-count-mid, .st-key-insight-share-mid
 ) {
     background: var(--dash-control);
     border: 0;
@@ -302,8 +303,8 @@
     background: var(--dash-control);
     border-radius: var(--dash-control-radius);
 }
-.st-key-insight-ranking [data-testid="stMetricLabel"] p { color: var(--dash-muted); }
-.st-key-insight-count [data-testid="stMetricValue"], .st-key-insight-share [data-testid="stMetricValue"] { color: var(--dash-accent); }
+:is(.st-key-insight-ranking, .st-key-insight-ranking-mid) [data-testid="stMetricLabel"] p { color: var(--dash-muted); }
+:is(.st-key-insight-count, .st-key-insight-share, .st-key-insight-count-mid, .st-key-insight-share-mid) [data-testid="stMetricValue"] { color: var(--dash-accent); }
 .st-key-view-0, .st-key-view-1 { gap: 14px; }
 
 @media (min-width: 1500px) {
@@ -319,7 +320,7 @@
 @media (max-width: 900px) {
     :root { --dash-margin: 14px; }
     :is(.st-key-dash-shell, .st-key-dash-shell-compact) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"],
-    .st-key-dash-main :is(.st-key-overview-charts, .st-key-spec-charts, .st-key-scenario-row, .st-key-insight-ranking,
+    .st-key-dash-main :is(.st-key-overview-charts, .st-key-spec-charts, .st-key-scenario-row, .st-key-insight-ranking, .st-key-insight-ranking-mid,
         .st-key-explore-filters, .st-key-model-evaluation, .st-key-listing-panel) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -361,7 +362,7 @@
     .st-key-dash-main :is(
         .st-key-data-distribution, .st-key-data-coverage, .st-key-explore-filters, .st-key-budget-chart,
         .st-key-budget-ranking, .st-key-size-chart, .st-key-room-chart, .st-key-listing-panel, .st-key-model-scenario,
-        .st-key-model-estimate, .st-key-model-evaluation, .st-key-insight-budget, .st-key-insight-ranking,
+        .st-key-model-estimate, .st-key-model-evaluation, .st-key-insight-budget, .st-key-insight-ranking, .st-key-insight-ranking-mid,
         .st-key-insight-tiers, .st-key-insight-sqm, .st-key-insight-notes
     ) { padding: 13px; }
     .st-key-dash-main :is(.st-key-kpi-0, .st-key-kpi-1, .st-key-kpi-2) { min-height: 0; padding: 13px 16px; }
