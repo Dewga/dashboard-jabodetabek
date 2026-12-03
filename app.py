@@ -230,7 +230,7 @@ def region_chart_data(sizes, selected, animate=False):
                          position=median / (4 * step) * 100, left=q1 / (4 * step) * 100,
                          right=q3 / (4 * step) * 100,
                          tooltip=f"{city} · Median {value} · {samples} · {middle}",
-                         summary=f"{city} · {value} · {difference} · {samples}"))
+                         summary=f"{city} · Median {value} · {difference} · {middle} · {samples}"))
     return {"selected": selected, "rows": rows, "animate": animate,
             "ticks": [area_text(i * step) for i in range(5)]}
 
@@ -459,7 +459,7 @@ def render_overview(market):
                 text=[number(count) for count in counts], textposition="auto", insidetextanchor="end",
                 insidetextfont=dict(color="#151A1E"),
                 hovertemplate="%{y}: %{text} listing<extra></extra>",
-            )), 312)
+            )), 264)
             fig.update_layout(margin=dict(l=8, r=24, t=12, b=34))
             fig.update_xaxes(range=[0, counts.max() * 1.2], rangemode="tozero")
             fig.update_yaxes(autorange="reversed", showgrid=False)

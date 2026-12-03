@@ -41,18 +41,25 @@ region_bars = st.components.v2.component(
       </div>
     """,
     css="""
-      .chart { color: var(--dash-text); font: inherit; font-size: .875rem; }
+      .chart {
+        --city: 5.5rem;
+        --median: 4.75rem;
+        --column-gap: .5rem;
+        container-type: inline-size;
+        color: var(--dash-text);
+        font: inherit;
+        font-size: .875rem;
+      }
       .legend { color: var(--dash-muted); font-size: .75rem; }
       .row {
-        display: grid; grid-template-columns: var(--city, 5.5rem) minmax(0, 1fr) 5.1rem;
-        align-items: center; gap: .45rem; width: 100%; min-height: 34px;
+        display: grid; grid-template-columns: var(--city) minmax(0, 1fr) var(--median);
+        align-items: center; gap: var(--column-gap); width: 100%; min-height: 32px;
         text-align: left; padding: 0; border: 0; background: transparent;
         color: inherit; font: inherit; cursor: pointer;
       }
       .row:focus-visible, .clear:focus-visible { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
       .track {
         position: relative; min-width: 0; height: 30px;
-        background: repeating-linear-gradient(90deg, var(--dash-grid) 0 1px, transparent 1px 25%);
       }
       .bar {
         position: absolute; top: 12px; height: 6px; border-radius: 3px;
@@ -69,27 +76,29 @@ region_bars = st.components.v2.component(
         transform: translate(-50%, -50%) scale(1.2);
       }
       .stat { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-      .stat small { display: block; color: var(--dash-muted); font-size: .75rem; font-weight: 400;
-        white-space: normal; line-height: 1.1; }
       .axis {
-        display: flex; justify-content: space-between; margin: .15rem 5.6rem .35rem calc(var(--city, 5.5rem) + .5rem);
+        position: relative; height: 1.4rem; border-top: 1px solid var(--dash-grid);
+        margin: 0 calc(var(--median) + var(--column-gap)) .35rem calc(var(--city) + var(--column-gap));
         color: var(--dash-muted); font-size: .75rem;
+      }
+      .axis span {
+        position: absolute; left: var(--position); transform: translateX(-50%); white-space: nowrap;
       }
       .footer {
         display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem;
         min-height: 32px; border-top: 1px solid var(--dash-grid); padding-top: .25rem;
       }
-      .summary { flex: 1 1 13rem; }
+      .summary { flex: 1 1 15rem; overflow-wrap: anywhere; }
       .clear {
         color: var(--dash-text); background: var(--dash-panel); border: 0;
         border-radius: 8px; min-height: 44px; padding: 0 .6rem; font: inherit; cursor: pointer;
       }
       .clear:hover { background: var(--dash-raised); }
       .clear[hidden] { display: none; }
-      @media (max-width: 540px) {
-        .chart { --city: 4.2rem; }
-        .row { min-height: 44px; }
-        .axis span:nth-child(even) { visibility: hidden; }
+      @container (max-width: 430px) {
+        .row { grid-template-columns: 4.6rem minmax(0, 1fr) var(--median); min-height: 44px; }
+        .axis { margin-left: calc(4.6rem + var(--column-gap)); }
+        .axis span:nth-child(even) { display: none; }
       }
       @media (prefers-reduced-motion: reduce) { .bar, .dot { transition: none; } }
     """,
@@ -126,20 +135,20 @@ region_bars = st.components.v2.component(
             button.type = "button";
             button.className = "row";
             button.dataset.city = row.city;
-            button.innerHTML = '<span class="city"></span><span class="track" aria-hidden="true"><span class="bar"></span><span class="dot"></span></span><span class="stat"><span class="value"></span><small></small></span>';
+            button.innerHTML = '<span class="city"></span><span class="track" aria-hidden="true"><span class="bar"></span><span class="dot"></span></span><span class="stat value"></span>';
             buttons.set(row.city, button);
           }
           button.querySelector(".city").textContent = row.city;
-          button.querySelector("small").textContent = row.count + " listing" + (row.smallSample ? " · Sampel kecil" : "");
           button.title = row.tooltip;
           button.setAttribute("aria-label", row.tooltip);
           button.onclick = () => select(row.city);
           if (rows.children[index] !== button) rows.insertBefore(button, rows.children[index] ?? null);
         }
         for (const button of [...rows.children].slice(data.rows.length)) button.remove();
-        axis.replaceChildren(...data.ticks.map(label => {
+        axis.replaceChildren(...data.ticks.map((label, index) => {
           const tick = document.createElement("span");
           tick.textContent = label;
+          tick.style.setProperty("--position", 100 * index / (data.ticks.length - 1) + "%");
           return tick;
         }));
         clear.onclick = () => {
