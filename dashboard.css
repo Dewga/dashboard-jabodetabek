@@ -133,7 +133,8 @@
     .st-key-kpi-0, .st-key-kpi-1, .st-key-kpi-2, .st-key-data-distribution, .st-key-data-coverage,
     .st-key-explore-filters, .st-key-budget-chart, .st-key-budget-ranking, .st-key-size-chart, .st-key-room-chart,
     .st-key-listing-panel, .st-key-model-scenario, .st-key-model-estimate, .st-key-model-evaluation,
-    .st-key-insight-budget, .st-key-insight-ranking, .st-key-similar_panel
+    .st-key-insight-budget, .st-key-insight-ranking, .st-key-insight-tiers, .st-key-insight-sqm,
+    .st-key-insight-notes, .st-key-similar_panel
 ) {
     display: flex;
     background: var(--dash-panel);
@@ -163,6 +164,9 @@
     text-align: right;
 }
 .st-key-overview-notes { gap: 2px; }
+.st-key-data-source { gap: 10px; }
+.st-key-data-source [data-testid="stImage"] img { border-radius: 8px; }
+.st-key-page-intro .st-key-data-source [data-testid="stCaptionContainer"] p { font-size: 13px; line-height: 1.45; }
 
 .stApp button, .stApp summary, .stApp [role="combobox"], .stApp label:has(input[type="radio"]) { cursor: pointer; }
 .stApp button:disabled { cursor: not-allowed; }
@@ -213,7 +217,7 @@
     border-radius: var(--dash-control-radius);
 }
 .st-key-dash-main [data-testid="stExpander"] summary:hover { background: #ffffff08; border-radius: var(--dash-control-radius); }
-.st-key-model-testing-details :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+:is(.st-key-model-testing-details, .st-key-insight-tiers) :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
 
 .st-key-explore_view [role="radiogroup"], .st-key-ranking_sort [role="radiogroup"] {
     display: inline-flex;
@@ -294,7 +298,7 @@
     overflow-wrap: anywhere;
 }
 .st-key-model-scatter { gap: 3px; }
-.st-key-insight-budget [data-testid="stPlotlyChart"] {
+:is(.st-key-insight-budget, .st-key-insight-sqm) [data-testid="stPlotlyChart"] {
     background: var(--dash-control);
     border-radius: var(--dash-control-radius);
 }
@@ -357,7 +361,8 @@
     .st-key-dash-main :is(
         .st-key-data-distribution, .st-key-data-coverage, .st-key-explore-filters, .st-key-budget-chart,
         .st-key-budget-ranking, .st-key-size-chart, .st-key-room-chart, .st-key-listing-panel, .st-key-model-scenario,
-        .st-key-model-estimate, .st-key-model-evaluation, .st-key-insight-budget, .st-key-insight-ranking
+        .st-key-model-estimate, .st-key-model-evaluation, .st-key-insight-budget, .st-key-insight-ranking,
+        .st-key-insight-tiers, .st-key-insight-sqm, .st-key-insight-notes
     ) { padding: 13px; }
     .st-key-dash-main :is(.st-key-kpi-0, .st-key-kpi-1, .st-key-kpi-2) { min-height: 0; padding: 13px 16px; }
     .st-key-kpi-strip > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {
