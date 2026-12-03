@@ -26,6 +26,9 @@ CHART_SECONDARY = "#8FA6AE"
 CHART_MUTED = "#C0C6CA"
 CHART_GRID = "#465259"
 CHART_SURFACE = "#29343A"
+DATA_SOURCE_NAME = "pashouses.id"
+DATA_SOURCE_URL = "https://pashouses.id/"
+DATA_SCRAPE_DATE = "2 September 2026"
 
 
 def number(value):
@@ -477,7 +480,10 @@ def render_overview(market):
     lower, upper = market.Harga_Rp.quantile([.25, .75])
     with st.container(key="overview-notes"):
         st.caption(f"50% harga tengah {rupiah(lower)}–{rupiah(upper)}")
-        st.caption("Periode pengumpulan tidak tercantum. Satu baris mewakili satu listing rumah sekunder.")
+        st.caption(
+            f"Sumber: [{DATA_SOURCE_NAME}]({DATA_SOURCE_URL}), data dikumpulkan (scraping) pada {DATA_SCRAPE_DATE}. "
+            "Satu baris mewakili satu listing rumah sekunder. Harga adalah harga penawaran, bukan harga transaksi."
+        )
 
 
 @st.cache_resource(show_spinner=False, max_entries=2)
