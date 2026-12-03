@@ -27,8 +27,8 @@ CHART_MUTED = "#C0C6CA"
 CHART_GRID = "#465259"
 CHART_SURFACE = "#29343A"
 SMALL_SAMPLE = 10
-BUDGET_TIERS = (("Sampai Rp500 juta", 0, 500e6), ("Rp500–750 juta", 500e6, 750e6),
-                ("Rp750 juta–Rp1 miliar", 750e6, 1e9))
+BUDGET_TIERS = (("Rp0–250 juta", 0, 250e6), ("Rp250–500 juta", 250e6, 500e6),
+                ("Rp500–750 juta", 500e6, 750e6), ("Rp750 juta–Rp1 miliar", 750e6, 1e9))
 DATA_SOURCE_NAME = "pashouses.id"
 DATA_SOURCE_URL = "https://pashouses.id/"
 DATA_SCRAPE_DATE = "2 September 2026"
@@ -741,27 +741,27 @@ def render_findings(market):
         st.title("Temuan")
         st.caption("Bagaimana pilihan rumah berubah saat anggaran bertambah.")
     prices = market.Harga_Rp
-    at_500, at_750, at_1000 = (int(prices.le(price).sum()) for price in (500e6, 750e6, 1e9))
+    at_500, at_1000 = (int(prices.le(price).sum()) for price in (500e6, 1e9))
     at_start = budget_breakdown(market, market.loc[prices.le(500e6)])
     by_share = at_start.iloc[0]
     by_count = at_start.sort_values("matches", ascending=False, kind="stable").iloc[0]
-    ranges = ["Rp500–750 juta", "Rp750 juta–Rp1 miliar"]
-    gains = [at_750 - at_500, at_1000 - at_750]
+    ranges = [label for label, _, _ in BUDGET_TIERS]
+    gains = [int((prices.gt(low) & prices.le(high)).sum()) for _, low, high in BUDGET_TIERS]
     with st.container(key="insight-budget"):
         st.subheader("Tambahan pilihan tiap kenaikan Rp250 juta")
-        labels = [f"{number(at_500)} listing", *(f"+{number(gain)} listing" for gain in gains)]
-        colors = [CHART_MUTED, *(CHART_ACCENT if gain == max(gains) else CHART_SECONDARY for gain in gains)]
+        labels = [f"+{number(gain)} listing" for gain in gains]
+        colors = [CHART_ACCENT if gain == max(gains) else CHART_SECONDARY for gain in gains]
         fig = style_chart(go.Figure(go.Bar(
-            x=[at_500, *gains], y=["Sampai Rp500 juta (titik awal)", *ranges], orientation="h", width=.52,
+            x=gains, y=ranges, orientation="h", width=.52,
             marker_color=colors, text=labels, textposition="auto", insidetextanchor="end",
             insidetextfont=dict(color="#151A1E"),
             hovertemplate="%{y} · %{text}<extra></extra>",
-        )), 270)
+        )), 330)
         fig.update_layout(margin=dict(l=12, r=16, t=12, b=30))
-        fig.update_xaxes(range=[0, max(1, max(at_500, *gains) * 1.35)], rangemode="tozero")
+        fig.update_xaxes(range=[0, max(1, max(gains) * 1.35)], rangemode="tozero")
         fig.update_yaxes(autorange="reversed", showgrid=False)
         st.plotly_chart(fig, key="budget-gains", theme=None, config={"displayModeBar": False},
-                        alt="Listing sampai Rp500 juta sebagai titik awal, lalu tambahan listing pada dua kenaikan anggaran")
+                        alt="Tambahan listing pada setiap kenaikan anggaran Rp250 juta, dari Rp0 sampai Rp1 miliar")
         st.caption(f"Sampai Rp500 juta ada {number(at_500)} listing ({percent(at_500 / len(market))} dari semua listing). "
                    f"Sampai Rp1 miliar jumlahnya menjadi {number(at_1000)} ({percent(at_1000 / len(market))}).")
     with st.container(key="insight-ranking"):
