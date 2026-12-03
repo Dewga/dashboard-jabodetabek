@@ -564,17 +564,30 @@ def render_methods(data):
         render_model_details(data, clean, excluded, evaluation, city)
 
 
+@st.fragment
 def render_actual_vs_estimate(predictions):
-    st.markdown("#### Harga aktual dibanding estimasi")
+    title, control = st.columns([2, 1], gap="small", vertical_alignment="center")
+    title.markdown("#### Harga aktual dibanding estimasi")
+    all_cities = "Semua kota"
+    selected = control.selectbox("Sorot kota", [all_cities, *sorted(predictions.Kota.unique())],
+                                 key="scatter-city")
     actual, predicted = predictions.actual, predictions.predicted
     low, high = min(actual.min(), predicted.min()), max(actual.max(), predicted.max())
-    fig = go.Figure(go.Scatter(
-        x=actual.tolist(), y=predicted.tolist(), mode="markers",
-        marker=dict(color=CHART_SECONDARY, opacity=.76, size=7),
-        text=[f"{city} · Aktual {rupiah(a)} · Estimasi {rupiah(p)}"
-              for city, a, p in zip(predictions.Kota, actual, predicted)],
-        hovertemplate="%{text}<extra></extra>",
-    ))
+    fig = go.Figure()
+    groups = [(predictions, dict(color=CHART_SECONDARY, opacity=.76, size=7))]
+    if selected != all_cities:
+        matches = predictions.Kota.eq(selected)
+        groups = [
+            (predictions.loc[~matches], dict(color=CHART_SECONDARY, opacity=.28, size=6)),
+            (predictions.loc[matches], dict(color=CHART_ACCENT, size=9, symbol="diamond")),
+        ]
+    for rows, marker in groups:
+        fig.add_scatter(
+            x=rows.actual.tolist(), y=rows.predicted.tolist(), mode="markers", marker=marker,
+            text=[f"{city} · Aktual {rupiah(a)} · Estimasi {rupiah(p)}"
+                  for city, a, p in zip(rows.Kota, rows.actual, rows.predicted)],
+            hovertemplate="%{text}<extra></extra>",
+        )
     fig.add_shape(type="line", x0=low, x1=high, y0=low, y1=high, line=dict(color=CHART_ACCENT, dash="dot"))
     style_chart(fig, 212)
     fig.update_layout(margin=dict(l=10, r=14, t=12, b=28))
@@ -585,7 +598,6 @@ def render_actual_vs_estimate(predictions):
     fig.update_yaxes(title="Estimasi (log)", **scale)
     st.plotly_chart(fig, key="actual-vs-estimate", theme=None, config={"displayModeBar": False},
                     alt="Harga aktual dan estimasi untuk setiap listing uji pada skala log")
-    st.caption("Garis putus-putus menunjukkan estimasi yang sama dengan harga aktual.")
 
 
 def render_city_errors(city_errors, city):

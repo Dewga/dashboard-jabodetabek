@@ -196,6 +196,32 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertEqual(self.figures(app)[0]["data"][0]["x"], [847, 182])
 
+    def test_scatter_highlights_city_without_filtering_other_listings(self):
+        app = self.start(explore=False)
+        app.button(key="nav-2").click().run()
+
+        def scatter():
+            element = next(chart for chart in app.get("plotly_chart")
+                           if chart.proto.id.endswith("-actual-vs-estimate"))
+            return json.loads(element.proto.spec)
+
+        original = scatter()
+        picker = app.selectbox(key="scatter-city")
+        self.assertEqual(picker.value, "Semua kota")
+        picker.set_value("Jakarta").run()
+        self.assertFalse(app.exception)
+        highlighted = scatter()
+        context, focus = highlighted["data"]
+        self.assertEqual(len(context["x"]) + len(focus["x"]), len(original["data"][0]["x"]))
+        self.assertTrue(focus["text"])
+        self.assertTrue(all(label.startswith("Jakarta") for label in focus["text"]))
+        self.assertFalse(any(label.startswith("Jakarta") for label in context["text"]))
+        self.assertEqual(focus["marker"]["symbol"], "diamond")
+        for axis in ("xaxis", "yaxis"):
+            self.assertEqual(highlighted["layout"][axis]["range"], original["layout"][axis]["range"])
+        app.selectbox(key="scatter-city").set_value("Semua kota").run()
+        self.assertEqual(scatter()["data"], original["data"])
+
     def test_model_holdout_and_simulator(self):
         clean, excluded = prepare_model_data(self.market)
         self.assertEqual(len(clean) + sum(excluded.values()), len(self.market))
