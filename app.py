@@ -16,10 +16,16 @@ DEFAULT_BUDGET = 1_000_000_000
 PRESETS = [500_000_000, 750_000_000, DEFAULT_BUDGET, 1_500_000_000]
 NAVIGATION = [
     ("Ringkasan", ":material/dashboard:"),
-    ("Eksplorasi", ":material/monitoring:"),
-    ("Model", ":material/insights:"),
-    ("Temuan", ":material/lightbulb:"),
+    ("Eksplorasi", ":material/search:"),
+    ("Model", ":material/device_hub:"),
+    ("Temuan", ":material/description:"),
 ]
+REGION_ORDER = ("Jakarta", "Bogor", "Depok", "Tangerang", "Bekasi")
+CHART_ACCENT = "#FFB277"
+CHART_SECONDARY = "#8FA6AE"
+CHART_MUTED = "#C0C6CA"
+CHART_GRID = "#465259"
+CHART_SURFACE = "#29343A"
 
 
 def number(value):
@@ -54,12 +60,12 @@ def load_data(path, modified_ns):
 
 
 def style_chart(fig, height):
-    fig.update_layout(height=height, paper_bgcolor="rgba(0,0,0,0)",
-                      plot_bgcolor="rgba(0,0,0,0)", font=dict(color="#26372d", size=13),
-                      margin=dict(l=12, r=18, t=24, b=48), showlegend=False,
-                      hoverlabel=dict(bgcolor="#234235", bordercolor="#547360", font_color="#ffffff"))
-    axis = dict(automargin=True, gridcolor="#dce4d9", zeroline=False,
-                tickfont=dict(color="#46594d"), title_font=dict(color="#374a3e"))
+    fig.update_layout(template="plotly_dark", height=height, paper_bgcolor="rgba(0,0,0,0)",
+                      plot_bgcolor="rgba(0,0,0,0)", font=dict(color="#F5F6F7", size=13),
+                      margin=dict(l=12, r=18, t=24, b=40), showlegend=False,
+                      hoverlabel=dict(bgcolor="#151A1E", bordercolor=CHART_GRID, font_color="#F5F6F7"))
+    axis = dict(automargin=True, gridcolor=CHART_GRID, zeroline=False,
+                tickfont=dict(color=CHART_MUTED), title_font=dict(color=CHART_MUTED))
     fig.update_xaxes(**axis)
     fig.update_yaxes(**axis)
     return fig
@@ -98,11 +104,11 @@ def heatmap_chart(grid, total):
     percent = [[f"{100 * v / total:.1f}%".replace(".", ",") for v in row] for row in z]
     fig = go.Figure(go.Heatmap(x=list(grid.columns), y=list(grid.index), z=z,
         text=[[number(v) for v in row] for row in z], texttemplate="%{text}",
-        textfont=dict(color="#172a20", size=12),
-        customdata=percent, colorscale=[[0, "#eef2ea"], [.5, "#bed1bd"], [1, "#8caf95"]],
+        textfont=dict(color="#F5F6F7", size=12),
+        customdata=percent, colorscale=[[0, "#313D44"], [.5, "#48636D"], [1, "#875435"]],
         zmin=0, xgap=3, ygap=3, showscale=False,
         hovertemplate="%{x} KT · %{y} KM<br>%{text} listing<br>%{customdata} dari hasil filter<extra></extra>"))
-    fig = style_chart(fig, 300)
+    fig = style_chart(fig, 240)
     fig.update_layout(margin=dict(l=10, r=10, t=10, b=42))
     fig.update_xaxes(title="Kamar tidur", dtick=1, showgrid=False)
     fig.update_yaxes(title="Kamar mandi", dtick=1, showgrid=False)
@@ -129,8 +135,10 @@ def similar_area_summary(data, cities, low, high):
 def render_similar_area(data, cities):
     with st.container(border=True, key="similar_panel"):
         left, right = st.columns(2)
-        low = left.number_input("Luas bangunan minimum (m²)", min_value=0, value=50, key="similar_min")
-        high = right.number_input("Luas bangunan maksimum (m²)", min_value=0, value=75, key="similar_max")
+        st.session_state.setdefault("similar_min", 50)
+        st.session_state.setdefault("similar_max", 75)
+        low = left.number_input("Luas bangunan minimum (m²)", min_value=0, key="similar_min")
+        high = right.number_input("Luas bangunan maksimum (m²)", min_value=0, key="similar_max")
         if low > high:
             st.warning("Luas minimum melebihi maksimum. Perbaiki rentang luas panel ini.")
         results = similar_area_summary(data, cities, low, high)
@@ -227,7 +235,7 @@ def region_chart_data(sizes, selected, animate=False):
             "ticks": [area_text(i * step) for i in range(5)]}
 
 
-PRICE_CELL_STYLE = {"background-color": "#eaf1e9", "color": "#294735", "font-weight": "600"}
+PRICE_CELL_STYLE = {"background-color": CHART_SURFACE, "color": "#F5F6F7", "font-weight": "600"}
 
 
 def select_region():
@@ -238,7 +246,7 @@ def metrics(items, animate, previous=None):
     page = st.session_state.page_index
     columns = st.container(key="kpi-strip").columns(len(items), gap="small")
     for index, (column, (label, value, format_value)) in enumerate(zip(columns, items)):
-        with column, st.container(border=True, key=f"kpi-{index}"):
+        with column, st.container(key=f"kpi-{index}", height="stretch"):
             if format_value is None:
                 st.metric(label, value)
                 continue
@@ -246,8 +254,7 @@ def metrics(items, animate, previous=None):
             frames = ([format_value(start + (value - start) * step / 36) for step in range(37)]
                       if pd.notna(start) and pd.notna(value) and start != value else [])
             kpi_counter(key=f"kpi-counter-{page}-{index}", width="stretch",
-                        data={"label": label, "value": format_value(value), "frames": frames,
-                              "primary": index == 0})
+                        data={"label": label, "value": format_value(value), "frames": frames})
 
 
 def budget_metrics(market, affordable):
@@ -261,13 +268,11 @@ def budget_metrics(market, affordable):
 def render_budget(market, affordable, budget, animate, previous_budget):
     previous = None if previous_budget is None else market.loc[market.Harga_Rp.le(previous_budget)]
     previous_values = None if previous is None else [value for _, value, _ in budget_metrics(market, previous)]
-    metrics(budget_metrics(market, affordable), animate, previous_values)
-    main, side = st.columns([1.85, 1], gap="small")
-    with main, st.container(border=True, key="budget-chart"):
-        title, compare = st.columns([1.25, 1], gap="small", vertical_alignment="center")
+    with st.container(key="budget-chart"):
+        title, compare = st.columns([2, 1], gap="small", vertical_alignment="center")
         title.subheader("Pilihan saat anggaran naik")
         comparison = None
-        with compare, st.container(horizontal=True, vertical_alignment="center", gap="small"):
+        with compare, st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center", gap="small"):
             enabled = st.toggle("Tampilkan pembanding", value=st.session_state.get("comparison_enabled", False),
                                 key="show_comparison", on_change=save_comparison_toggle)
             if enabled:
@@ -281,10 +286,11 @@ def render_budget(market, affordable, budget, animate, previous_budget):
                       data={**budget_chart_data(market.Harga_Rp, budget, comparison), "animate": animate},
                       on_committed_change=commit_chart_budget, on_compared_change=commit_chart_comparison,
                       width="stretch")
-    with side, st.container(border=True, key="budget-ranking"):
-        st.subheader("Pilihan per wilayah")
-        sorting = st.radio("Urutkan wilayah", ["Jumlah listing", "Persentase"], horizontal=True,
-                           key="ranking_sort", label_visibility="collapsed")
+    with st.container(key="budget-ranking"):
+        title, sort = st.columns([2, 1], gap="small", vertical_alignment="center")
+        title.subheader("Pilihan per wilayah")
+        sorting = sort.radio("Urutkan wilayah", ["Jumlah listing", "Persentase"], horizontal=True,
+                             key="ranking_sort", label_visibility="collapsed")
         ranking = budget_breakdown(market, affordable)
         previous_ranking = ranking if previous is None else budget_breakdown(market, previous)
         by_count = sorting == "Jumlah listing"
@@ -304,6 +310,7 @@ def render_budget(market, affordable, budget, animate, previous_budget):
                              "animate": animate or previous is not None}, width="stretch")
     if affordable.empty:
         st.info("Belum ada listing dalam anggaran ini. Coba naikkan batas anggaran atau pilih wilayah lain.")
+    metrics(budget_metrics(market, affordable), animate, previous_values)
     with st.expander("Bandingkan rumah dengan luas serupa"):
         render_similar_area(affordable, sorted(market.Kota.unique()))
     with st.expander("Cara membaca grafik anggaran"):
@@ -331,42 +338,43 @@ def render_specs(affordable, animate):
         bedrooms = f"{number(len(leaders))} kombinasi seri"
     else:
         bedrooms = "Tidak tersedia"
-    metrics([
-        ("Luas bangunan tengah", focused_sizes.Luas_Bangunan_m2.median(), area_text),
-        ("Kamar paling umum", bedrooms, None),
-        ("Dalam anggaran", len(affordable), number),
-    ], animate)
-    with st.container(border=True, key="size-chart"):
-        st.subheader("Luas bangunan per wilayah")
-        if sizes.empty:
-            st.info("Belum ada luas bangunan yang tercatat untuk pilihan ini.")
-        else:
-            region_bars(key="region_bars", data=region_chart_data(sizes, focus, animate),
-                        on_selected_change=select_region, width="stretch")
     grid = room_grid(affordable)
     coverage = int(grid.values.sum())
-    with st.expander("Kombinasi kamar"):
-        if coverage:
-            with st.container(key="room-reveal" if animate else "room-steady"):
-                st.plotly_chart(heatmap_chart(grid, len(affordable)), key="spec_heatmap",
-                                width="stretch", config={"displayModeBar": False})
-        else:
-            st.info("Tidak ada kombinasi 1–6 kamar tidur dan kamar mandi.")
-    with st.expander("Lihat tabel listing"):
-        search_box, export_box = st.columns([3, 1], gap="small", vertical_alignment="bottom")
-        search = search_box.text_input("Cari nama atau lokasi", key="listing_search",
-                                       placeholder="Contoh: Bekasi atau nama perumahan")
+    with st.container(key="spec-charts"):
+        left, right = st.columns(2, gap="small")
+        with left, st.container(key="size-chart", height="stretch"):
+            st.subheader("Luas bangunan per wilayah")
+            if sizes.empty:
+                st.info("Belum ada luas bangunan yang tercatat untuk pilihan ini.")
+            else:
+                with st.container(key="size-plot"):
+                    region_bars(key="region_bars", data=region_chart_data(sizes, focus, animate),
+                                on_selected_change=select_region, width="stretch")
+        with right, st.container(key="room-chart", height="stretch"):
+            st.subheader("Kombinasi kamar")
+            if coverage:
+                with st.container(key="room-reveal" if animate else "room-steady"):
+                    st.plotly_chart(heatmap_chart(grid, len(affordable)), key="spec_heatmap",
+                                    width="stretch", config={"displayModeBar": False},
+                                    theme=None, alt="Jumlah listing menurut jumlah kamar tidur dan kamar mandi")
+            else:
+                st.info("Tidak ada kombinasi 1–6 kamar tidur dan kamar mandi.")
+    with st.container(key="listing-panel"):
+        title, search_box, export_box = st.columns([2, 1, .62], gap="small", vertical_alignment="center")
+        title.subheader("Daftar listing")
+        search = search_box.text_input("Cari listing", key="listing_search", label_visibility="collapsed",
+                                       placeholder="Cari listing")
         table = listing_results(affordable, search)
         export_box.download_button("Unduh CSV", data=table.to_csv(index=False).encode("utf-8-sig"),
                                    file_name="listing_jabodetabek.csv", mime="text/csv",
-                                   key="listing_csv", width="stretch", disabled=table.empty)
+                                   key="listing_csv", width="stretch", disabled=table.empty, on_click="ignore")
         st.caption(f"{number(len(table))} dari {number(len(affordable))} listing")
         if table.empty:
             st.info("Tidak ada listing yang cocok. Coba nama atau lokasi lain.")
         st.dataframe(
             table.style.set_properties(subset=["Harga_Rp"], **PRICE_CELL_STYLE),
-            hide_index=True, width="stretch", row_height=34,
-            column_order=["Nama", "Harga_Rp", "Luas_Bangunan_m2", "Kota", "Lokasi",
+            hide_index=True, width="stretch", height=218, row_height=34, alt="Hasil pencarian listing rumah",
+            column_order=["Nama", "Kota", "Harga_Rp", "Luas_Bangunan_m2", "Lokasi",
                           "Kamar_Tidur", "Kamar_Mandi", "Luas_Tanah_m2"],
             column_config={
                 "Nama": st.column_config.TextColumn("Nama listing", width="medium"),
@@ -376,6 +384,11 @@ def render_specs(affordable, animate):
                 "Kamar_Tidur": "Kamar tidur", "Kamar_Mandi": "Kamar mandi",
             },
         )
+    metrics([
+        ("Luas bangunan tengah", focused_sizes.Luas_Bangunan_m2.median(), area_text),
+        ("Kamar paling umum", bedrooms, None),
+        ("Dalam anggaran", len(affordable), number),
+    ], animate)
     with st.expander("Cara membaca grafik rumah"):
         st.write("Luas tengah (median) membagi urutan luas bangunan menjadi dua. Perhitungan memakai luas bangunan positif dan terhingga.")
         st.write(f"KT berarti kamar tidur dan KM berarti kamar mandi. Grid menghitung {number(coverage)} listing dengan kombinasi 1–6 pada kedua ukuran.")
@@ -407,14 +420,18 @@ def open_budget_exploration():
 def render_navigation(index):
     with st.container(key="nav-rail"):
         expanded = st.session_state.get("nav_expanded", True)
+        st.html('''<div class="dash-brand">
+            <span class="dash-brand-mark" aria-hidden="true"></span>
+            <span class="dash-brand-name">Potret Harga<br class="dash-brand-break"> Rumah Jabodetabek</span>
+        </div>''')
+        with st.container(key="nav-menu"):
+            for position, (label, icon) in enumerate(NAVIGATION):
+                st.button(label, icon=icon, key=f"nav-{position}", width="stretch",
+                          type="primary" if index == position else "secondary",
+                          on_click=select_page, args=(position,))
         st.button("Ringkas sidebar" if expanded else "Lebarkan sidebar",
                   icon=":material/chevron_left:" if expanded else ":material/chevron_right:",
-                  key="nav-toggle", type="tertiary" if expanded else "secondary", width="stretch",
-                  on_click=toggle_navigation)
-        for position, (label, icon) in enumerate(NAVIGATION):
-            st.button(label, icon=icon, key=f"nav-{position}", width="stretch",
-                      type="primary" if index == position else "secondary",
-                      on_click=select_page, args=(position,))
+                  key="nav-toggle", type="tertiary", width="stretch", on_click=toggle_navigation)
 
 
 def toggle_navigation():
@@ -422,35 +439,45 @@ def toggle_navigation():
 
 
 def render_overview(market):
-    st.title("Potret Harga Rumah Jabodetabek")
-    with st.container(border=True, key="project-intro"):
-        st.header("Gambaran proyek")
-        st.write("Pilihan rumah sekunder berbeda antarwilayah. Proyek PSD Kelompok 3 ini membantu "
-                 "membandingkan opsi dalam batas anggaran dan menguji seberapa baik spesifikasi rumah "
-                 "menjelaskan harga penawaran dalam dataset.")
+    with st.container(key="page-intro"):
+        st.title("Potret Harga Rumah Jabodetabek")
+        st.caption("Harga penawaran rumah sekunder")
         st.button("Jelajahi anggaran", type="primary", key="explore-cta", on_click=open_budget_exploration)
-    st.header("Gambaran data")
     metrics([
         ("Listing berharga valid", len(market), number),
         ("Wilayah", market.Kota.nunique(), number),
         ("Median harga penawaran", market.Harga_Rp.median(), rupiah),
     ], False)
+    counts = market.Kota.value_counts()
+    with st.container(key="overview-charts"):
+        chart, coverage = st.columns([2, 1], gap="small")
+        with chart, st.container(key="data-distribution", height="stretch"):
+            st.subheader("Jumlah listing per wilayah")
+            fig = style_chart(go.Figure(go.Bar(
+                x=counts.tolist(), y=counts.index.tolist(), orientation="h", width=.52,
+                marker_color=[CHART_ACCENT, *([CHART_SECONDARY] * (len(counts) - 1))],
+                text=[number(count) for count in counts], textposition="auto", insidetextanchor="end",
+                insidetextfont=dict(color="#151A1E"),
+                hovertemplate="%{y}: %{text} listing<extra></extra>",
+            )), 312)
+            fig.update_layout(margin=dict(l=8, r=24, t=12, b=34))
+            fig.update_xaxes(range=[0, counts.max() * 1.2], rangemode="tozero")
+            fig.update_yaxes(autorange="reversed", showgrid=False)
+            st.plotly_chart(fig, key="overview-distribution", theme=None, config={"displayModeBar": False},
+                            alt="Jumlah listing berharga valid di setiap wilayah")
+        with coverage, st.container(key="data-coverage", height="stretch"):
+            st.subheader("Cakupan data")
+            ordered_cities = sorted(counts.index, key=lambda city: (
+                REGION_ORDER.index(city) if city in REGION_ORDER else len(REGION_ORDER), city))
+            with st.container(key="coverage-cities", gap=None):
+                for city in ordered_cities:
+                    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+                        st.text(city)
+                        st.text(number(counts[city]))
     lower, upper = market.Harga_Rp.quantile([.25, .75])
-    st.caption(f"50% harga tengah {rupiah(lower)}–{rupiah(upper)}")
-    st.caption("Harga penawaran · Periode pengumpulan tidak tercantum")
-    with st.container(border=True, key="data-distribution"):
-        st.subheader("Jumlah listing per wilayah")
-        counts = market.Kota.value_counts()
-        fig = style_chart(go.Figure(go.Bar(
-            x=counts.tolist(), y=counts.index.tolist(), orientation="h",
-            marker_color=["#436b53" if i == 0 else "#9aafa1" for i in range(len(counts))],
-            text=[number(count) for count in counts], textposition="outside",
-            hovertemplate="%{y}: %{text} listing<extra></extra>",
-        )), 230)
-        fig.update_xaxes(range=[0, int(counts.max() * 1.2)])
-        fig.update_yaxes(autorange="reversed", showgrid=False)
-        st.plotly_chart(fig, config={"displayModeBar": False})
-        st.caption("Satu baris mewakili satu listing rumah sekunder.")
+    with st.container(key="overview-notes"):
+        st.caption(f"50% harga tengah {rupiah(lower)}–{rupiah(upper)}")
+        st.caption("Periode pengumpulan tidak tercantum. Satu baris mewakili satu listing rumah sekunder.")
 
 
 @st.cache_resource(show_spinner=False, max_entries=2)
@@ -474,69 +501,112 @@ SCENARIO_LABELS = {
 
 
 def render_scenario(evaluation, city_errors):
-    with st.container(border=True, key="model-scenario"):
-        st.subheader("Simulasi harga penawaran")
-        city = st.selectbox("Wilayah simulasi", sorted(evaluation.train.Kota.unique()), key="scenario_city")
-        bounds = evaluation.scenario_bounds(city)
-        with st.form("price_scenario"):
-            values = {}
-            for feature, column in zip(NUMERIC_FEATURES, st.columns(2) * 2, strict=True):
-                cast = int if feature in ROOM_FEATURES else float
-                lower, middle, upper = (cast(bounds.loc[row, feature]) for row in ("min", "median", "max"))
-                values[feature] = column.number_input(
-                    SCENARIO_LABELS[feature], min_value=lower, value=middle, max_value=upper,
-                    step=cast(1), key=f"scenario-{city}-{feature}", disabled=lower == upper,
-                    help=f"Rentang pada data latih {lower:g}–{upper:g}.",
-                )
-            submitted = st.form_submit_button("Hitung estimasi", type="primary")
-        if submitted:
-            try:
-                estimate = evaluation.estimate(city, values)
-                with st.container(key="scenario-result"):
-                    st.metric("Estimasi harga penawaran", rupiah(estimate))
-                    if city in city_errors.index:
-                        error = city_errors.loc[city]
-                        st.caption(f"Rata-rata selisih di {city} · {rupiah(error.mae)} dari {number(error['count'])} listing uji")
-            except ValueError as error:
-                st.warning(str(error))
+    with st.container(key="scenario-row"):
+        form, result = st.columns(2, gap="small")
+        with form, st.container(key="model-scenario", height="stretch"):
+            st.subheader("Simulasi harga penawaran")
+            city = st.selectbox("Wilayah simulasi", sorted(evaluation.train.Kota.unique()), key="scenario_city")
+            bounds = evaluation.scenario_bounds(city)
+            with st.form("price_scenario", border=False):
+                values = {}
+                for feature in NUMERIC_FEATURES:
+                    cast = int if feature in ROOM_FEATURES else float
+                    lower, middle, upper = (cast(bounds.loc[row, feature]) for row in ("min", "median", "max"))
+                    values[feature] = st.number_input(
+                        SCENARIO_LABELS[feature], min_value=lower, value=middle, max_value=upper,
+                        step=cast(1), key=f"scenario-{city}-{feature}", disabled=lower == upper,
+                        help=f"Rentang pada data latih {lower:g}–{upper:g}.",
+                    )
+                submitted = st.form_submit_button("Hitung estimasi", type="primary", width="stretch")
+        with result, st.container(key="model-estimate", height="stretch"):
+            st.subheader("Estimasi harga penawaran")
+            with st.container(key="scenario-result", height="stretch", vertical_alignment="center"):
+                if submitted:
+                    try:
+                        estimate = evaluation.estimate(city, values)
+                        st.metric("Estimasi harga penawaran", rupiah(estimate), label_visibility="collapsed")
+                        if city in city_errors.index:
+                            error = city_errors.loc[city]
+                            st.caption(f"Rata-rata selisih di {city} · {rupiah(error.mae)} dari {number(error['count'])} listing uji")
+                    except ValueError as error:
+                        st.warning(str(error))
+                else:
+                    st.html('<div class="estimate-placeholder" role="status" aria-label="Estimasi belum dihitung">−</div>')
+    return city
+
+
+def render_methods(data):
+    with st.container(key="page-intro"):
+        st.title("Model harga rumah")
+        st.caption("Estimasi harga rumah di Jabodetabek menggunakan model prediksi.")
+    clean, excluded = prepare_model_data(data)
+    evaluation = model_result(clean)
+    city = None
+    if evaluation is not None:
+        city = render_scenario(evaluation, evaluation.city_errors())
+        with st.container(key="model-evaluation"):
+            st.subheader("Seberapa jauh selisih estimasinya?")
+            score = evaluation.scores.set_index("model").loc[evaluation.selected]
+            errors, chart = st.columns([1, 3.4], gap="small")
+            with errors, st.container(key="model-errors", height="stretch", vertical_alignment="center"):
+                with st.container(key="validation-error"):
+                    st.metric("Galat validasi", rupiah(score.cv_mae))
+                with st.container(key="test-error"):
+                    st.metric("Galat uji", rupiah(score.test_mae))
+            with chart, st.container(key="model-scatter"):
+                render_actual_vs_estimate(evaluation.predictions)
         if evaluation.selected == BASELINE:
             st.caption("Patokan terpilih memakai median seluruh data latih. Estimasi sama untuk semua masukan.")
         if evaluation.selected == CITY_BASELINE:
             st.caption("Patokan terpilih memakai median wilayah. Estimasi sama untuk semua spesifikasi di wilayah itu.")
         st.caption("Untuk gambaran harga penawaran. Harga transaksi bisa berbeda.")
-    return city
-
-
-def render_methods(data):
-    st.title("Model harga rumah")
-    clean, excluded = prepare_model_data(data)
-    evaluation = model_result(clean)
-    if evaluation is not None:
-        city_errors = evaluation.city_errors()
-        simulator, chart = st.columns([1, 1.15], gap="small")
-        with simulator:
-            city = render_scenario(evaluation, city_errors)
-        with chart, st.container(border=True, key="model-evaluation"):
-            st.subheader("Seberapa jauh selisih estimasinya?")
-            st.caption("Rata-rata selisih absolut dari harga penawaran di data uji")
-            rows = city_errors.sort_values("mae", ascending=False)
-            fig = style_chart(go.Figure(go.Bar(
-                x=rows.mae.tolist(), y=rows.index.tolist(), orientation="h", width=.48,
-                marker_color=["#436b53" if region == city else "#758d7b" for region in rows.index],
-                text=rows.mae.map(rupiah).tolist(), textposition="outside",
-                customdata=[number(count) for count in rows["count"]],
-                hovertemplate="%{y} · %{text}<br>%{customdata} listing uji<extra></extra>",
-            )), 252)
-            fig.update_layout(margin=dict(l=0, r=12, t=8, b=8))
-            fig.update_xaxes(range=[0, max(1, rows.mae.max() * 1.65)], visible=False)
-            fig.update_yaxes(autorange="reversed", showgrid=False)
-            st.plotly_chart(fig, key="city-model-errors", config={"displayModeBar": False})
-            st.caption(f"{city} dipilih · {number(rows.loc[city, 'count'])} listing uji di wilayah ini")
     with st.expander("Cara model diuji"), st.container(key="model-testing-details"):
-        render_model_details(data, clean, excluded, evaluation)
+        render_model_details(data, clean, excluded, evaluation, city)
 
 
-def render_model_details(data, clean, excluded, evaluation):
+def render_actual_vs_estimate(predictions):
+    st.markdown("#### Harga aktual dibanding estimasi")
+    actual, predicted = predictions.actual, predictions.predicted
+    low, high = min(actual.min(), predicted.min()), max(actual.max(), predicted.max())
+    fig = go.Figure(go.Scatter(
+        x=actual.tolist(), y=predicted.tolist(), mode="markers",
+        marker=dict(color=CHART_SECONDARY, opacity=.76, size=7),
+        text=[f"{city} · Aktual {rupiah(a)} · Estimasi {rupiah(p)}"
+              for city, a, p in zip(predictions.Kota, actual, predicted)],
+        hovertemplate="%{text}<extra></extra>",
+    ))
+    fig.add_shape(type="line", x0=low, x1=high, y0=low, y1=high, line=dict(color=CHART_ACCENT, dash="dot"))
+    style_chart(fig, 212)
+    fig.update_layout(margin=dict(l=10, r=14, t=12, b=28))
+    ticks = [100e6, 500e6, 1e9, 5e9, 10e9, 50e9]
+    scale = dict(type="log", tickvals=ticks, ticktext=[rupiah(value) for value in ticks],
+                 range=[float(np.log10(low)) - .06, float(np.log10(high)) + .06])
+    fig.update_xaxes(title="Harga aktual (log)", **scale)
+    fig.update_yaxes(title="Estimasi (log)", **scale)
+    st.plotly_chart(fig, key="actual-vs-estimate", theme=None, config={"displayModeBar": False},
+                    alt="Harga aktual dan estimasi untuk setiap listing uji pada skala log")
+    st.caption("Garis putus-putus menunjukkan estimasi yang sama dengan harga aktual.")
+
+
+def render_city_errors(city_errors, city):
+    rows = city_errors.sort_values("mae", ascending=False)
+    fig = style_chart(go.Figure(go.Bar(
+        x=rows.mae.tolist(), y=rows.index.tolist(), orientation="h", width=.48,
+        marker_color=[CHART_ACCENT if region == city else CHART_SECONDARY for region in rows.index],
+        text=rows.mae.map(rupiah).tolist(), textposition="outside",
+        customdata=[number(count) for count in rows["count"]],
+        hovertemplate="%{y} · %{text}<br>%{customdata} listing uji<extra></extra>",
+    )), 252)
+    fig.update_layout(margin=dict(l=0, r=12, t=8, b=8))
+    fig.update_xaxes(range=[0, max(1, rows.mae.max() * 1.65)], visible=False)
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    st.plotly_chart(fig, key="city-model-errors", theme=None, config={"displayModeBar": False},
+                    alt="Rata-rata galat absolut harga penawaran pada data uji per wilayah")
+    if city in rows.index:
+        st.caption(f"{city} dipilih · {number(rows.loc[city, 'count'])} listing uji di wilayah ini")
+
+
+def render_model_details(data, clean, excluded, evaluation, city):
     st.header("Penyiapan data")
     st.caption(f"{number(len(data))} listing awal · {number(len(clean))} layak untuk model")
     st.table(pd.DataFrame({"Aturan": excluded.keys(), "Listing dikeluarkan": excluded.values()}),
@@ -554,28 +624,7 @@ def render_model_details(data, clean, excluded, evaluation):
     ], False)
     st.caption(f"{number(len(evaluation.train))} listing latih · "
                f"{number(predictions.location_group.nunique())} kelompok lokasi uji")
-    with st.container():
-        st.subheader("Harga aktual dibanding estimasi")
-        st.markdown(f"**Terpilih dari validasi data latih:** {evaluation.selected}")
-        actual, predicted = predictions.actual, predictions.predicted
-        low, high = min(actual.min(), predicted.min()), max(actual.max(), predicted.max())
-        fig = go.Figure(go.Scatter(
-            x=actual.tolist(), y=predicted.tolist(), mode="markers",
-            marker=dict(color="#436b53", opacity=.58, size=7),
-            text=[f"{city} · Aktual {rupiah(a)} · Estimasi {rupiah(p)}"
-                  for city, a, p in zip(predictions.Kota, actual, predicted)],
-            hovertemplate="%{text}<extra></extra>",
-        ))
-        fig.add_shape(type="line", x0=low, x1=high, y0=low, y1=high, line=dict(color="#738577", dash="dot"))
-        style_chart(fig, 320)
-        ticks = [100e6, 500e6, 1e9, 5e9, 10e9, 50e9]
-        ticktext = [rupiah(value) for value in ticks]
-        scale = dict(type="log", tickvals=ticks, ticktext=ticktext,
-                     range=[float(np.log10(low)) - .06, float(np.log10(high)) + .06])
-        fig.update_xaxes(title="Harga aktual · skala log", **scale)
-        fig.update_yaxes(title="Estimasi · skala log", **scale)
-        st.plotly_chart(fig, config={"displayModeBar": False})
-        st.caption("Garis putus-putus menunjukkan estimasi yang sama dengan harga aktual.")
+    st.markdown(f"**Terpilih dari validasi data latih:** {evaluation.selected}")
     st.subheader("Perbandingan galat model")
     scores = evaluation.scores
     st.table(pd.DataFrame({
@@ -587,6 +636,7 @@ def render_model_details(data, clean, excluded, evaluation):
     st.caption("Galat dihitung dari selisih absolut. Nilai lebih kecil berarti estimasi lebih dekat ke harga penawaran.")
     with st.container():
         st.subheader("Galat per wilayah")
+        render_city_errors(city_errors, city)
         by_city = city_errors.reset_index().rename(columns={"Kota": "Wilayah", "count": "Listing uji"})
         by_city["Rata-rata galat"] = by_city.pop("mae").map(rupiah)
         st.table(by_city, hide_index=True, border="horizontal")
@@ -608,96 +658,116 @@ def render_model_details(data, clean, excluded, evaluation):
 
 
 def render_findings(market):
-    st.title("Temuan")
+    with st.container(key="page-intro"):
+        st.title("Temuan")
+        st.caption("Bagaimana pilihan rumah berubah saat anggaran bertambah.")
     prices = market.Harga_Rp
     at_500, at_750, at_1000 = (int(prices.le(price).sum()) for price in (500e6, 750e6, 1e9))
     at_start = budget_breakdown(market, market.loc[prices.le(500e6)])
     by_share = at_start.iloc[0]
     by_count = at_start.sort_values("matches", ascending=False, kind="stable").iloc[0]
-    with st.container(border=True, key="insight-budget"):
+    with st.container(key="insight-budget"):
         st.subheader("Tambahan pilihan tiap kenaikan Rp250 juta")
         ranges = ["Rp500–750 juta", "Rp750 juta–Rp1 miliar"]
         gains = [at_750 - at_500, at_1000 - at_750]
         labels = [f"+{number(gain)} listing" for gain in gains]
         fig = style_chart(go.Figure(go.Bar(
             x=gains, y=ranges, orientation="h", width=.52,
-            marker_color=["#436b53", "#769381"],
-            text=labels, textposition="outside", cliponaxis=False,
+            marker_color=[CHART_ACCENT, CHART_SECONDARY],
+            text=labels, textposition="auto", insidetextanchor="end", insidetextfont=dict(color="#151A1E"),
             hovertemplate="%{y} · %{text}<extra></extra>",
-        )), 135)
-        fig.update_layout(margin=dict(l=0, r=16, t=6, b=12))
-        fig.update_xaxes(range=[0, max(1, max(gains) * 1.5)], visible=False)
+        )), 205)
+        fig.update_layout(margin=dict(l=12, r=16, t=12, b=30))
+        fig.update_xaxes(range=[0, max(1, max(gains) * 1.35)], rangemode="tozero")
         fig.update_yaxes(autorange="reversed", showgrid=False)
-        st.plotly_chart(fig, key="budget-gains", config={"displayModeBar": False})
-    with st.container(border=True, key="insight-ranking"):
+        st.plotly_chart(fig, key="budget-gains", theme=None, config={"displayModeBar": False},
+                        alt="Tambahan listing pada dua kenaikan anggaran, dengan skala yang sama")
+    with st.container(key="insight-ranking"):
         st.subheader("Pilihan terbanyak hingga Rp500 juta")
         count, share = st.columns(2, gap="small")
-        count.metric(f"Jumlah pilihan · {by_count.Kota}", f"{number(by_count.matches)} listing")
-        share.metric(f"Bagian dari listing wilayah · {by_share.Kota}", percent(by_share.share))
+        with count, st.container(key="insight-count", height="stretch"):
+            st.markdown("#### Menurut jumlah")
+            st.metric(by_count.Kota, f"{number(by_count.matches)} listing")
+            st.caption(f"Dari {number(by_count.total)} listing di {by_count.Kota}.")
+        with share, st.container(key="insight-share", height="stretch"):
+            st.markdown("#### Menurut persentase")
+            st.metric(by_share.Kota, percent(by_share.share))
+            st.caption(f"{number(by_share.matches)} dari {number(by_share.total)} listing di {by_share.Kota}.")
     st.markdown("**Saran:** Pilih wilayah dengan banyak opsi dalam anggaran, lalu bandingkan rumah yang luasnya serupa.")
 
 
 def main():
-    st.set_page_config(page_title="Potret Harga Rumah Jabodetabek", layout="wide")
-    st.html(Path(__file__).with_name("dashboard.css"))
-    try:
-        with st.spinner("Memuat listing rumah…"):
-            data = load_data(str(DATA_PATH), DATA_PATH.stat().st_mtime_ns)
-    except (OSError, ValueError, ImportError, BadZipFile):
-        st.error("Data listing tidak bisa dibaca. Periksa file Excel sumber.")
-        return
-
-    market = data.loc[positive(data.Harga_Rp) & data.Kota.notna() & data.Kota.ne("")]
-    if market.empty:
-        st.error("Tidak ada listing dengan wilayah dan harga yang valid.")
-        return
-    regions = sorted(market.Kota.unique())
-    st.session_state.setdefault("budget", DEFAULT_BUDGET)
-
+    st.set_page_config(page_title="Potret Harga Rumah Jabodetabek", layout="wide",
+                       page_icon=":material/house:")
+    st.html(ROOT / "dashboard.css")
     index = st.session_state.setdefault("page_index", 0)
-    render_navigation(index)
-    if index != 1:
-        # Retain exploration widgets while their page is not mounted.
-        for key in ("budget", "regions", "explore_view", "ranking_sort", "listing_search", "similar_min", "similar_max"):
-            if key in st.session_state:
+    st.session_state.setdefault("budget", DEFAULT_BUDGET)
+    # Mark saved widget values as retained when their views are unmounted.
+    for key in ("budget", "explore_view", "ranking_sort", "listing_search", "similar_min", "similar_max"):
+        if key in st.session_state:
+            if index != 1 or key in ("ranking_sort", "listing_search", "similar_min", "similar_max"):
                 st.session_state[key] = st.session_state[key]
-        st.session_state.rendered_page = index
-    if index == 0:
-        render_overview(market)
-    elif index == 1:
-        render_exploration(market, regions)
-    elif index == 2:
-        render_methods(data)
-    else:
-        render_findings(market)
+
+    shell_key = "dash-shell" if st.session_state.get("nav_expanded", True) else "dash-shell-compact"
+    with st.container(key=shell_key):
+        sidebar, content = st.columns([1, 5], gap="small")
+        with sidebar:
+            render_navigation(index)
+        with content, st.container(key="dash-main"):
+            try:
+                with st.spinner("Memuat listing rumah…"):
+                    data = load_data(str(DATA_PATH), DATA_PATH.stat().st_mtime_ns)
+            except (OSError, ValueError, ImportError, BadZipFile):
+                st.error("Data listing tidak bisa dibaca. Periksa file Excel sumber.")
+                return
+            market = data.loc[positive(data.Harga_Rp) & data.Kota.notna() & data.Kota.ne("")]
+            if market.empty:
+                st.error("Tidak ada listing dengan wilayah dan harga yang valid.")
+                return
+            if index != 1:
+                st.session_state.rendered_page = index
+            if index == 0:
+                render_overview(market)
+            elif index == 1:
+                render_exploration(market, sorted(market.Kota.unique()))
+            elif index == 2:
+                render_methods(data)
+            else:
+                render_findings(market)
 
 
 def render_exploration(market, regions):
     previous_budget = st.session_state.pop("chart_previous_budget", None)
-    title, tabs, control = st.columns([2, 1.4, 1.15], gap="small", vertical_alignment="center")
-    title.title("Eksplorasi")
-    view = tabs.radio("Tampilan eksplorasi", EXPLORATION, horizontal=True, key="explore_view",
-                      label_visibility="collapsed")
+    with st.container(key="page-intro"):
+        st.title("Eksplorasi")
+        st.caption("Telusuri pilihan rumah di Jabodetabek sesuai anggaran dan spesifikasi.")
+        view = st.radio("Tampilan eksplorasi", EXPLORATION, horizontal=True, key="explore_view",
+                        label_visibility="collapsed")
     page = (1, view)
     animate = st.session_state.get("rendered_page") != page
     st.session_state.rendered_page = page
-    with control, st.popover("Anggaran & wilayah", icon=":material/tune:", width="stretch"):
-        st.caption("Pintasan anggaran")
-        with st.container(horizontal=True, gap="small"):
-            for preset in PRESETS:
-                st.button(rupiah(preset), key=f"preset-{preset}", on_click=apply_preset, args=(preset,))
-        budget = st.number_input("Anggaran maksimal (Rp)", min_value=0, max_value=1_000_000_000_000_000,
-                                 step=50_000_000, key="budget")
-        st.session_state.setdefault("regions", regions)
-        chosen = st.multiselect("Wilayah", regions, key="regions")
-        st.button("Reset filter", key="reset_filters", on_click=reset_filters, args=(regions,))
+    with st.container(key="explore-filters"):
+        budget_column, region_column, reset_column = st.columns([1.35, 1.45, .55], gap="medium",
+                                                                 vertical_alignment="bottom")
+        with budget_column, st.container(key="budget-filter"):
+            amount, presets = st.columns([3, 1.3], gap="small", vertical_alignment="bottom")
+            budget = amount.number_input("Anggaran maksimal (Rp)", min_value=0, max_value=1_000_000_000_000_000,
+                                         step=50_000_000, key="budget")
+            with presets, st.popover("Pintasan", key="budget-presets", width="stretch"):
+                for preset in PRESETS:
+                    st.button(rupiah(preset), key=f"preset-{preset}", on_click=apply_preset, args=(preset,),
+                              width="stretch")
+        default_regions = regions if "regions" not in st.session_state else None
+        chosen = region_column.multiselect("Wilayah", regions, default=default_regions, key="regions",
+                                          placeholder="Pilih wilayah", wrap=True, persist_state="session")
+        reset_column.button("Reset filter", key="reset_filters", on_click=reset_filters,
+                            args=(regions,), width="stretch")
 
     scope = "Semua wilayah" if len(chosen) == len(regions) else ", ".join(chosen)
     if not chosen:
         st.session_state.region_focus = None
         st.info("Pilih setidaknya satu wilayah untuk melihat listing.")
         return
-    st.caption(f"{scope} · Anggaran hingga {rupiah(budget)}")
     market = market.loc[market.Kota.isin(chosen)]
     affordable = market.loc[market.Harga_Rp.le(budget)]
     if st.session_state.get("region_focus") not in affordable.loc[
@@ -708,6 +778,7 @@ def render_exploration(market, regions):
             render_budget(market, affordable, budget, animate, previous_budget)
         else:
             render_specs(affordable, animate)
+    st.caption(f"{scope} · Anggaran hingga {rupiah(budget)}")
 
 
 if __name__ == "__main__":

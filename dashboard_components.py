@@ -41,51 +41,55 @@ region_bars = st.components.v2.component(
       </div>
     """,
     css="""
-      .chart { color: #213126; font: inherit; font-size: .82rem; }
-      .legend { color: #4c6052; font-size: .75rem; }
+      .chart { color: var(--dash-text); font: inherit; font-size: .875rem; }
+      .legend { color: var(--dash-muted); font-size: .75rem; }
       .row {
         display: grid; grid-template-columns: var(--city, 5.5rem) minmax(0, 1fr) 5.1rem;
-        align-items: center; gap: .5rem; width: 100%; min-height: 44px;
+        align-items: center; gap: .45rem; width: 100%; min-height: 34px;
         text-align: left; padding: 0; border: 0; background: transparent;
         color: inherit; font: inherit; cursor: pointer;
       }
-      .row:focus-visible, .clear:focus-visible { outline: 2px solid #436b53; outline-offset: 2px; }
+      .row:focus-visible, .clear:focus-visible { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
       .track {
-        position: relative; min-width: 0; height: 34px;
-        background: repeating-linear-gradient(90deg, #e2e9df 0 1px, transparent 1px 25%);
+        position: relative; min-width: 0; height: 30px;
+        background: repeating-linear-gradient(90deg, var(--dash-grid) 0 1px, transparent 1px 25%);
       }
       .bar {
-        position: absolute; top: 14px; height: 6px; border-radius: 3px;
-        background: #789480; transition: background-color 200ms;
+        position: absolute; top: 12px; height: 6px; border-radius: 3px;
+        background: var(--dash-series); transition: background-color 200ms;
       }
       .dot {
-        position: absolute; top: 17px; width: 10px; height: 10px; border-radius: 50%;
-        background: #355842; transform: translate(-50%, -50%); transition: transform 200ms, background-color 200ms;
+        position: absolute; top: 15px; width: 10px; height: 10px; border-radius: 50%;
+        background: var(--dash-text); transform: translate(-50%, -50%); transition: transform 200ms, background-color 200ms;
       }
-      .rows.focused .bar, .rows.focused .dot { background: #858f87; }
+      .rows.focused .bar, .rows.focused .dot { background: #7f9096; }
       .rows .row[aria-pressed="true"] { font-weight: 650; }
-      .rows .row[aria-pressed="true"] :is(.bar, .dot) { background: #355842; }
+      .rows .row[aria-pressed="true"] :is(.bar, .dot) { background: var(--dash-accent); }
       .rows .row[aria-pressed="true"] .dot, .row:is(:hover, :focus-visible) .dot {
         transform: translate(-50%, -50%) scale(1.2);
       }
       .stat { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-      .stat small { display: block; color: #4c6052; font-size: .69rem; font-weight: 400; }
+      .stat small { display: block; color: var(--dash-muted); font-size: .75rem; font-weight: 400;
+        white-space: normal; line-height: 1.1; }
       .axis {
         display: flex; justify-content: space-between; margin: .15rem 5.6rem .35rem calc(var(--city, 5.5rem) + .5rem);
-        color: #4c6052; font-size: .72rem;
+        color: var(--dash-muted); font-size: .75rem;
       }
       .footer {
         display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .65rem;
-        min-height: 44px; border-top: 1px solid #d9ded5; padding-top: .25rem;
+        min-height: 32px; border-top: 1px solid var(--dash-grid); padding-top: .25rem;
       }
       .summary { flex: 1 1 13rem; }
       .clear {
-        color: #30513c; background: transparent; border: 1px solid #b9c9bc;
+        color: var(--dash-text); background: var(--dash-panel); border: 0;
         border-radius: 8px; min-height: 44px; padding: 0 .6rem; font: inherit; cursor: pointer;
       }
-      .clear:hover { background: #e2ece0; }
+      .clear:hover { background: var(--dash-raised); }
+      .clear[hidden] { display: none; }
       @media (max-width: 540px) {
-        .chart { --city: 4.1rem; }
+        .chart { --city: 4.2rem; }
+        .row { min-height: 44px; }
+        .axis span:nth-child(even) { visibility: hidden; }
       }
       @media (prefers-reduced-motion: reduce) { .bar, .dot { transition: none; } }
     """,
@@ -175,11 +179,11 @@ budget_slider = st.components.v2.component(
     """,
     css="""
       .readout { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem .7rem;
-        padding: .15rem 0; color: #30513c; font-size: .85rem; font-variant-numeric: tabular-nums; }
-      .readout span, .hint { color: #4c6052; font-size: .75rem; }
-      .readout .difference { color: #213126; font-weight: 600; }
-      .plot { position: relative; height: 244px; }
-      @media (max-width: 700px) { .plot { height: 210px; } }
+        padding: .15rem 0; color: var(--dash-text); font-size: .875rem; font-variant-numeric: tabular-nums; }
+      .readout span, .hint { color: var(--dash-muted); font-size: .75rem; }
+      .readout .difference { color: var(--dash-text); font-weight: 600; }
+      .plot { position: relative; height: 166px; background: var(--dash-control); border-radius: 10px; }
+      @media (max-width: 700px) { .plot { height: 174px; } }
       canvas { display: block; width: 100%; height: 100%; }
       .active {
         position: absolute; inset: 0 12px 33px 47px; width: calc(100% - 59px);
@@ -196,14 +200,14 @@ budget_slider = st.components.v2.component(
       .comparison::-webkit-slider-thumb {
         appearance: none; pointer-events: auto; cursor: ew-resize;
         width: 44px; height: 44px; border: 12px solid transparent; border-radius: 18px;
-        background: #657269; background-clip: padding-box;
+        background: var(--dash-series); background-clip: padding-box;
       }
       .comparison::-moz-range-thumb {
         box-sizing: border-box; pointer-events: auto; cursor: ew-resize;
         width: 44px; height: 44px; border: 12px solid transparent; border-radius: 18px;
-        background: #657269; background-clip: padding-box;
+        background: var(--dash-series); background-clip: padding-box;
       }
-      .plot:has(input:focus-visible) { outline: 2px solid #436b53; outline-offset: 2px; }
+      .plot:has(input:focus-visible) { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
       .hint { margin: .15rem 0 0; }
     """,
     js=_MOTION_JS + """
@@ -215,6 +219,10 @@ budget_slider = st.components.v2.component(
         const listing = parentElement.querySelector(".readout span");
         const difference = parentElement.querySelector(".difference");
         const ctx = canvas.getContext("2d");
+        const styles = getComputedStyle(canvas);
+        const color = (name) => styles.getPropertyValue("--dash-" + name).trim();
+        const axisColor = color("muted"), gridColor = color("grid");
+        const activeColor = color("accent"), comparisonColor = color("series");
         const fmt = new Intl.NumberFormat("id-ID", {maximumFractionDigits: 2});
         const countFmt = new Intl.NumberFormat("id-ID");
         const shareFmt = new Intl.NumberFormat("id-ID", {style: "percent", maximumFractionDigits: 1});
@@ -281,8 +289,8 @@ budget_slider = st.components.v2.component(
           const x = (value) => left + value / data.upper * (right - left);
           const y = (value) => bottom - value / (countStep * 4) * (bottom - top);
           ctx.font = "12px system-ui";
-          ctx.fillStyle = "#4c6052";
-          ctx.strokeStyle = "#dce4d9";
+          ctx.fillStyle = axisColor;
+          ctx.strokeStyle = gridColor;
           ctx.lineWidth = 1;
           ctx.textAlign = "right";
           for (let i = 0; i < 5; i++) {
@@ -309,30 +317,30 @@ budget_slider = st.components.v2.component(
             prior = total;
           }
           ctx.lineTo(right, y(prior));
-          ctx.strokeStyle = "#436b53"; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.strokeStyle = activeColor; ctx.lineWidth = 2.5; ctx.stroke();
           ctx.lineTo(right, bottom); ctx.closePath();
-          ctx.fillStyle = "#436b5324"; ctx.fill();
+          ctx.fillStyle = activeColor + "24"; ctx.fill();
           ctx.restore();
           if (comparing && comparison !== current && visibleFraction >= comparison / data.upper) {
             const comparisonX = x(comparison);
-            ctx.strokeStyle = "#657269";
+            ctx.strokeStyle = comparisonColor;
             ctx.lineWidth = 1;
             ctx.setLineDash([2, 3]);
             ctx.beginPath(); ctx.moveTo(comparisonX, top); ctx.lineTo(comparisonX, bottom); ctx.stroke();
             ctx.setLineDash([]);
             ctx.beginPath(); ctx.arc(comparisonX, y(countAt(comparison)), 4, 0, 2 * Math.PI);
-            ctx.fillStyle = "#fff"; ctx.fill(); ctx.stroke();
+            ctx.fillStyle = comparisonColor; ctx.fill(); ctx.stroke();
           }
           if (visibleFraction < price / data.upper) return;
-          ctx.strokeStyle = "#436b53";
+          ctx.strokeStyle = activeColor;
           ctx.beginPath(); ctx.setLineDash([3, 4]); ctx.lineWidth = 1;
           ctx.moveTo(x(price), top); ctx.lineTo(x(price), bottom); ctx.stroke(); ctx.setLineDash([]);
           ctx.beginPath(); ctx.arc(x(price), y(count), 6, 0, 2 * Math.PI);
-          ctx.fillStyle = "#436b53"; ctx.fill();
-          ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
-          ctx.fillStyle = "#355842";
+          ctx.fillStyle = activeColor; ctx.fill();
+          ctx.strokeStyle = color("base"); ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = activeColor;
           ctx.beginPath(); ctx.roundRect(x(price) - 11, bottom - 9, 22, 18, 4); ctx.fill();
-          ctx.strokeStyle = "#fff"; ctx.lineWidth = 1;
+          ctx.strokeStyle = color("base"); ctx.lineWidth = 1;
           for (const offset of [-3, 0, 3]) {
             ctx.beginPath(); ctx.moveTo(x(price) + offset, bottom - 3);
             ctx.lineTo(x(price) + offset, bottom + 3); ctx.stroke();
@@ -417,13 +425,12 @@ budget_slider = st.components.v2.component(
 
 kpi_counter = st.components.v2.component(
     "kpi_counter",
-    html='<div class="label"></div><div class="value" role="img"><span aria-hidden="true"></span></div>',
+    html='<div class="metric"><div class="label"></div><div class="value" role="img"><span aria-hidden="true"></span></div></div>',
     css="""
-      .label { font: inherit; font-size: .875rem; color: #213126; }
-      .value { margin-top: .18rem; min-height: 1.55em; color: #213126;
-        font-size: clamp(1.25rem, 2.2vw, 1.8rem); line-height: 1.35;
-        font-weight: 670; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-      .value.primary { color: #355842; }
+      .metric { display: flex; flex-direction: column; gap: .25rem; }
+      .label { font: inherit; font-size: .9375rem; color: var(--dash-muted); }
+      .value { order: -1; color: var(--dash-text); font-size: clamp(1.35rem, 2.9vw, 2.65rem);
+        line-height: 1.14; font-weight: 730; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
     """,
     js=_MOTION_JS + """
       export default function({ parentElement, data }) {
@@ -431,7 +438,6 @@ kpi_counter = st.components.v2.component(
         const display = slot.querySelector("span");
         parentElement.querySelector(".label").textContent = data.label;
         slot.setAttribute("aria-label", data.value);
-        slot.classList.toggle("primary", data.primary);
         return reveal(data.frames.length > 0, 430, progress => {
           const eased = 1 - (1 - progress) ** 3;
           display.textContent = progress === 1 ? data.value
@@ -446,13 +452,20 @@ region_ranking = st.components.v2.component(
     "region_ranking",
     html='<div class="ranking" role="list" aria-label="Pilihan per wilayah"></div>',
     css="""
-      .ranking { display: grid; gap: .2rem; color: #213126; }
-      .rank { padding-block: 1px; }
-      .label { display: flex; justify-content: space-between; gap: .5rem; font-size: .875rem; }
-      .track { height: 4px; background: #dce6da; margin-top: 4px; border-radius: 2px; }
-      .bar { display: block; height: 100%; border-radius: inherit; background: #436b53; }
-      .samples { color: #4c6052; font-size: .75rem; }
-      .share { font-variant-numeric: tabular-nums; }
+      .ranking { display: grid; gap: .375rem; color: var(--dash-text); background: var(--dash-control);
+        padding: .75rem; border-radius: 10px; }
+      .rank { display: grid; align-items: center; grid-template-columns: 5.6rem minmax(0, 1fr) 3.4rem 9rem;
+        gap: .25rem .625rem; min-height: 26px; }
+      .city { font-size: .875rem; font-weight: 600; }
+      .track { height: 6px; background: var(--dash-grid); border-radius: 4px; }
+      .bar { display: block; height: 100%; border-radius: inherit; background: var(--dash-series); }
+      .rank:first-child .bar { background: var(--dash-accent); }
+      .samples { color: var(--dash-muted); font-size: .75rem; line-height: 1.18; }
+      .share { text-align: right; font-variant-numeric: tabular-nums; font-size: .875rem; }
+      @media (max-width: 700px) {
+        .rank { grid-template-columns: 4.75rem minmax(0, 1fr) 3.2rem; }
+        .samples { grid-column: 2 / -1; }
+      }
     """,
     js=_MOTION_JS + """
       export default function({ parentElement, data }) {
@@ -463,9 +476,9 @@ region_ranking = st.components.v2.component(
           const node = document.createElement("div");
           node.className = "rank";
           node.setAttribute("role", "listitem");
-          node.innerHTML = '<div class="label"><strong></strong><span class="share" role="img"></span></div>'
-            + '<div class="track" aria-hidden="true"><span class="bar"></span></div><small class="samples"></small>';
-          node.querySelector("strong").textContent = row.city;
+          node.innerHTML = '<strong class="city"></strong><div class="track" aria-hidden="true"><span class="bar"></span></div>'
+            + '<span class="share" role="img"></span><small class="samples"></small>';
+          node.querySelector(".city").textContent = row.city;
           node.querySelector(".samples").textContent = row.samples;
           const share = node.querySelector(".share");
           share.setAttribute("aria-label", row.label);
