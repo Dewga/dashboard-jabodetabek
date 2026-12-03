@@ -207,7 +207,7 @@ class DashboardTests(unittest.TestCase):
 
         original = scatter()
         picker = app.selectbox(key="scatter-city")
-        self.assertEqual(picker.value, "Semua kota")
+        self.assertEqual(picker.value, "Pilih kota")
         picker.set_value("Jakarta").run()
         self.assertFalse(app.exception)
         highlighted = scatter()
@@ -219,7 +219,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(focus["marker"]["symbol"], "diamond")
         for axis in ("xaxis", "yaxis"):
             self.assertEqual(highlighted["layout"][axis]["range"], original["layout"][axis]["range"])
-        app.selectbox(key="scatter-city").set_value("Semua kota").run()
+        app.selectbox(key="scatter-city").set_value("Pilih kota").run()
         self.assertEqual(scatter()["data"], original["data"])
 
     def test_model_holdout_and_simulator(self):

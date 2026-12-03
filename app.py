@@ -568,9 +568,9 @@ def render_methods(data):
 def render_actual_vs_estimate(predictions):
     title, control = st.columns([2, 1], gap="small", vertical_alignment="center")
     title.markdown("#### Harga aktual dibanding estimasi")
-    all_cities = "Semua kota"
+    all_cities = "Pilih kota"
     selected = control.selectbox("Sorot kota", [all_cities, *sorted(predictions.Kota.unique())],
-                                 key="scatter-city")
+                                 key="scatter-city", label_visibility="collapsed")
     actual, predicted = predictions.actual, predictions.predicted
     low, high = min(actual.min(), predicted.min()), max(actual.max(), predicted.max())
     fig = go.Figure()
