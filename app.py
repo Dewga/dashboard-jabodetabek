@@ -26,6 +26,9 @@ CHART_SECONDARY = "#8FA6AE"
 CHART_MUTED = "#C0C6CA"
 CHART_GRID = "#465259"
 CHART_SURFACE = "#29343A"
+SMALL_SAMPLE = 10
+BUDGET_TIERS = (("Sampai Rp500 juta", 0, 500e6), ("Rp500–750 juta", 500e6, 750e6),
+                ("Rp750 juta–Rp1 miliar", 750e6, 1e9))
 DATA_SOURCE_NAME = "pashouses.id"
 DATA_SOURCE_URL = "https://pashouses.id/"
 DATA_SCRAPE_DATE = "2 September 2026"
@@ -447,7 +450,7 @@ def render_overview(market):
         st.title("Potret Harga Rumah Jabodetabek")
         st.caption("Harga penawaran rumah sekunder")
         st.button("Jelajahi anggaran", type="primary", key="explore-cta", on_click=open_budget_exploration)
-        with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+        with st.container(key="data-source", horizontal=True, vertical_alignment="center", gap="small"):
             if DATA_SOURCE_LOGO.exists():
                 st.image(str(DATA_SOURCE_LOGO), width=32)
             st.caption(
@@ -679,6 +682,60 @@ def render_model_details(data, clean, excluded, evaluation, city):
                  "Penskalaan dan pengodean wilayah dipelajari hanya dari data latih masing-masing pembagian.")
 
 
+def common_value(series):
+    modes = series.dropna().mode()
+    return f"{modes.iloc[0]:.0f}" if len(modes) else "Tidak tersedia"
+
+
+def tier_profile(market):
+    rows = []
+    for label, low, high in BUDGET_TIERS:
+        tier = market.loc[market.Harga_Rp.gt(low) & market.Harga_Rp.le(high)]
+        valid = lambda column: tier[column].where(positive(tier[column]))
+        rows.append({
+            "Rentang anggaran": label,
+            "Listing": number(len(tier)),
+            "Harga tengah": rupiah(tier.Harga_Rp.median()),
+            "Luas bangunan tengah": area_text(valid("Luas_Bangunan_m2").median()),
+            "Luas tanah tengah": area_text(valid("Luas_Tanah_m2").median()),
+            "Kamar tidur paling umum": common_value(valid("Kamar_Tidur")),
+        })
+    return pd.DataFrame(rows)
+
+
+def price_per_sqm(market, ceiling=1e9):
+    cheap = market.loc[market.Harga_Rp.le(ceiling) & positive(market.Luas_Bangunan_m2)]
+    per_m2 = (cheap.Harga_Rp / cheap.Luas_Bangunan_m2).rename("per_m2")
+    stats = per_m2.groupby(cheap.Kota).agg(median="median", count="size")
+    return stats.sort_values("median", kind="stable")
+
+
+def render_price_per_sqm(market):
+    stats = price_per_sqm(market)
+    if stats.empty:
+        st.caption("Belum ada listing dengan luas bangunan valid di bawah Rp1 miliar.")
+        return
+    small = stats["count"].lt(SMALL_SAMPLE)
+    reliable = stats.index[~small]
+    colors = [CHART_MUTED if small[city] else CHART_ACCENT if len(reliable) and city == reliable[0] else CHART_SECONDARY
+              for city in stats.index]
+    labels = [rupiah(median) + (" · sampel kecil" if small[city] else "") for city, median in stats["median"].items()]
+    fig = style_chart(go.Figure(go.Bar(
+        x=stats["median"].tolist(), y=stats.index.tolist(), orientation="h", width=.52,
+        marker_color=colors, text=labels, textposition="auto", insidetextanchor="end",
+        insidetextfont=dict(color="#151A1E"), customdata=stats["count"].tolist(),
+        hovertemplate="%{y} · %{text} · %{customdata} listing<extra></extra>",
+    )), 90 + 46 * len(stats))
+    fig.update_layout(margin=dict(l=12, r=16, t=12, b=30))
+    fig.update_xaxes(range=[0, stats["median"].max() * 1.5], rangemode="tozero")
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    st.plotly_chart(fig, key="price-per-sqm", theme=None, config={"displayModeBar": False},
+                    alt="Median harga per meter persegi luas bangunan di setiap wilayah, listing sampai Rp1 miliar")
+    counts = ", ".join(f"{city} {number(count)}" for city, count in stats["count"].items())
+    st.caption(f"Median harga per m² luas bangunan, hanya listing sampai Rp1 miliar dengan luas valid. "
+               f"Jumlah listing: {counts}. Wilayah dengan kurang dari {SMALL_SAMPLE} listing belum cukup untuk dibandingkan.")
+
+
 def render_findings(market):
     with st.container(key="page-intro"):
         st.title("Temuan")
@@ -688,22 +745,25 @@ def render_findings(market):
     at_start = budget_breakdown(market, market.loc[prices.le(500e6)])
     by_share = at_start.iloc[0]
     by_count = at_start.sort_values("matches", ascending=False, kind="stable").iloc[0]
+    ranges = ["Rp500–750 juta", "Rp750 juta–Rp1 miliar"]
+    gains = [at_750 - at_500, at_1000 - at_750]
     with st.container(key="insight-budget"):
         st.subheader("Tambahan pilihan tiap kenaikan Rp250 juta")
-        ranges = ["Rp500–750 juta", "Rp750 juta–Rp1 miliar"]
-        gains = [at_750 - at_500, at_1000 - at_750]
-        labels = [f"+{number(gain)} listing" for gain in gains]
+        labels = [f"{number(at_500)} listing", *(f"+{number(gain)} listing" for gain in gains)]
+        colors = [CHART_MUTED, *(CHART_ACCENT if gain == max(gains) else CHART_SECONDARY for gain in gains)]
         fig = style_chart(go.Figure(go.Bar(
-            x=gains, y=ranges, orientation="h", width=.52,
-            marker_color=[CHART_ACCENT, CHART_SECONDARY],
-            text=labels, textposition="auto", insidetextanchor="end", insidetextfont=dict(color="#151A1E"),
+            x=[at_500, *gains], y=["Sampai Rp500 juta (titik awal)", *ranges], orientation="h", width=.52,
+            marker_color=colors, text=labels, textposition="auto", insidetextanchor="end",
+            insidetextfont=dict(color="#151A1E"),
             hovertemplate="%{y} · %{text}<extra></extra>",
-        )), 205)
+        )), 270)
         fig.update_layout(margin=dict(l=12, r=16, t=12, b=30))
-        fig.update_xaxes(range=[0, max(1, max(gains) * 1.35)], rangemode="tozero")
+        fig.update_xaxes(range=[0, max(1, max(at_500, *gains) * 1.35)], rangemode="tozero")
         fig.update_yaxes(autorange="reversed", showgrid=False)
         st.plotly_chart(fig, key="budget-gains", theme=None, config={"displayModeBar": False},
-                        alt="Tambahan listing pada dua kenaikan anggaran, dengan skala yang sama")
+                        alt="Listing sampai Rp500 juta sebagai titik awal, lalu tambahan listing pada dua kenaikan anggaran")
+        st.caption(f"Sampai Rp500 juta ada {number(at_500)} listing ({percent(at_500 / len(market))} dari semua listing). "
+                   f"Sampai Rp1 miliar jumlahnya menjadi {number(at_1000)} ({percent(at_1000 / len(market))}).")
     with st.container(key="insight-ranking"):
         st.subheader("Pilihan terbanyak hingga Rp500 juta")
         count, share = st.columns(2, gap="small")
@@ -715,7 +775,23 @@ def render_findings(market):
             st.markdown("#### Menurut persentase")
             st.metric(by_share.Kota, percent(by_share.share))
             st.caption(f"{number(by_share.matches)} dari {number(by_share.total)} listing di {by_share.Kota}.")
-    st.markdown("**Saran:** Pilih wilayah dengan banyak opsi dalam anggaran, lalu bandingkan rumah yang luasnya serupa.")
+    with st.container(key="insight-tiers"):
+        st.subheader("Seperti apa rumah di tiap rentang anggaran")
+        st.table(tier_profile(market), hide_index=True, border="horizontal")
+        st.caption("Rentang tidak tumpang tindih. Luas dan jumlah kamar dihitung dari listing dengan nilai valid saja.")
+    with st.container(key="insight-sqm"):
+        st.subheader("Harga per m² di bawah Rp1 miliar")
+        render_price_per_sqm(market)
+    with st.container(key="insight-notes"):
+        st.subheader("Catatan membaca temuan")
+        missing_area = int((~positive(market.Luas_Bangunan_m2)).sum())
+        st.caption(f"Sumber: {DATA_SOURCE_NAME}, data dikumpulkan pada {DATA_SCRAPE_DATE}. "
+                   "Harga adalah harga penawaran, bukan harga transaksi.")
+        st.caption(f"{number(missing_area)} listing tanpa luas bangunan valid tidak ikut dihitung pada luas "
+                   "dan harga per m².")
+    st.markdown(f"**Saran:** Pilih wilayah dengan banyak opsi dalam anggaran, lalu bandingkan rumah yang luasnya serupa. "
+                f"Pilihan bertambah paling banyak pada kenaikan ke {ranges[int(np.argmax(gains))]} "
+                f"(+{number(max(gains))} listing).")
 
 
 def main():
