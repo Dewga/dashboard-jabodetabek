@@ -707,7 +707,7 @@ def price_per_sqm(market, ceiling=1e9):
     cheap = market.loc[market.Harga_Rp.le(ceiling) & positive(market.Luas_Bangunan_m2)]
     per_m2 = (cheap.Harga_Rp / cheap.Luas_Bangunan_m2).rename("per_m2")
     stats = per_m2.groupby(cheap.Kota).agg(median="median", count="size")
-    return stats.sort_values("median", kind="stable")
+    return stats.sort_values("median", ascending=False, kind="stable")
 
 
 def render_price_per_sqm(market):
@@ -717,7 +717,7 @@ def render_price_per_sqm(market):
         return
     small = stats["count"].lt(SMALL_SAMPLE)
     reliable = stats.index[~small]
-    colors = [CHART_MUTED if small[city] else CHART_ACCENT if len(reliable) and city == reliable[0] else CHART_SECONDARY
+    colors = [CHART_MUTED if small[city] else CHART_ACCENT if len(reliable) and city == reliable[-1] else CHART_SECONDARY
               for city in stats.index]
     labels = [rupiah(median) + (" · sampel kecil" if small[city] else "") for city, median in stats["median"].items()]
     fig = style_chart(go.Figure(go.Bar(
