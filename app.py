@@ -173,6 +173,15 @@ def budget_breakdown(market, affordable):
     )
 
 
+def coverage_note(market):
+    counts = market.Kota.value_counts()
+    most, least = counts.index[0], counts.index[-1]
+    return (f"Jumlah listing belum merata antarwilayah: {most} {number(counts.iloc[0])} listing "
+            f"({percent(counts.iloc[0] / len(market))}), sedangkan {least} hanya {number(counts.iloc[-1])} "
+            f"({percent(counts.iloc[-1] / len(market))}). Perbandingan antarwilayah, terutama yang listingnya "
+            "sedikit, perlu dibaca dengan hati-hati.")
+
+
 def percent(value):
     return f"{value:.1%}".replace(".0%", "%").replace(".", ",")
 
@@ -479,6 +488,7 @@ def render_overview(market):
             fig.update_yaxes(autorange="reversed", showgrid=False)
             st.plotly_chart(fig, key="overview-distribution", theme=None, config={"displayModeBar": False},
                             alt="Jumlah listing berharga valid di setiap wilayah")
+            st.caption(coverage_note(market))
         with coverage, st.container(key="data-coverage", height="stretch"):
             st.subheader("Cakupan data")
             ordered_cities = sorted(counts.index, key=lambda city: (
@@ -793,6 +803,7 @@ def render_findings(market):
         missing_area = int((~positive(market.Luas_Bangunan_m2)).sum())
         st.caption(f"Sumber: {DATA_SOURCE_NAME}, data dikumpulkan pada {DATA_SCRAPE_DATE}. "
                    "Harga adalah harga penawaran, bukan harga transaksi.")
+        st.caption(coverage_note(market))
         st.caption(f"{number(missing_area)} listing tanpa luas bangunan valid tidak ikut dihitung pada luas "
                    "dan harga per m².")
     st.markdown(f"**Saran:** Pilih wilayah dengan banyak opsi dalam anggaran, lalu bandingkan rumah yang luasnya serupa. "
