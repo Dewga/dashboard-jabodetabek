@@ -27,8 +27,11 @@ CHART_MUTED = "#C0C6CA"
 CHART_GRID = "#465259"
 CHART_SURFACE = "#29343A"
 SMALL_SAMPLE = 10
+BUDGET_CEILING = 2e9
 BUDGET_TIERS = (("Rp0–250 juta", 0, 250e6), ("Rp250–500 juta", 250e6, 500e6),
-                ("Rp500–750 juta", 500e6, 750e6), ("Rp750 juta–Rp1 miliar", 750e6, 1e9))
+                ("Rp500–750 juta", 500e6, 750e6), ("Rp750 juta–Rp1 miliar", 750e6, 1e9),
+                ("Rp1–1,25 miliar", 1e9, 1.25e9), ("Rp1,25–1,5 miliar", 1.25e9, 1.5e9),
+                ("Rp1,5–1,75 miliar", 1.5e9, 1.75e9), ("Rp1,75–2 miliar", 1.75e9, BUDGET_CEILING))
 DATA_SOURCE_NAME = "pashouses.id"
 DATA_SOURCE_URL = "https://pashouses.id/"
 DATA_SCRAPE_DATE = "2 September 2026"
@@ -713,7 +716,7 @@ def tier_profile(market):
     return pd.DataFrame(rows)
 
 
-def price_per_sqm(market, ceiling=1e9):
+def price_per_sqm(market, ceiling=BUDGET_CEILING):
     cheap = market.loc[market.Harga_Rp.le(ceiling) & positive(market.Luas_Bangunan_m2)]
     per_m2 = (cheap.Harga_Rp / cheap.Luas_Bangunan_m2).rename("per_m2")
     stats = per_m2.groupby(cheap.Kota).agg(median="median", count="size")
@@ -723,7 +726,7 @@ def price_per_sqm(market, ceiling=1e9):
 def render_price_per_sqm(market):
     stats = price_per_sqm(market)
     if stats.empty:
-        st.caption("Belum ada listing dengan luas bangunan valid di bawah Rp1 miliar.")
+        st.caption("Belum ada listing dengan luas bangunan valid di bawah Rp2 miliar.")
         return
     small = stats["count"].lt(SMALL_SAMPLE)
     reliable = stats.index[~small]
@@ -740,9 +743,9 @@ def render_price_per_sqm(market):
     fig.update_xaxes(range=[0, stats["median"].max() * 1.5], rangemode="tozero")
     fig.update_yaxes(autorange="reversed", showgrid=False)
     st.plotly_chart(fig, key="price-per-sqm", theme=None, config={"displayModeBar": False},
-                    alt="Median harga per meter persegi luas bangunan di setiap wilayah, listing sampai Rp1 miliar")
+                    alt="Median harga per meter persegi luas bangunan di setiap wilayah, listing sampai Rp2 miliar")
     counts = ", ".join(f"{city} {number(count)}" for city, count in stats["count"].items())
-    st.caption(f"Median harga per m² luas bangunan, hanya listing sampai Rp1 miliar dengan luas valid. "
+    st.caption(f"Median harga per m² luas bangunan, hanya listing sampai Rp2 miliar dengan luas valid. "
                f"Jumlah listing: {counts}. Wilayah dengan kurang dari {SMALL_SAMPLE} listing belum cukup untuk dibandingkan.")
 
 
@@ -769,7 +772,7 @@ def render_findings(market):
         st.title("Temuan")
         st.caption("Bagaimana pilihan rumah berubah saat anggaran bertambah.")
     prices = market.Harga_Rp
-    at_500, at_1000 = (int(prices.le(price).sum()) for price in (500e6, 1e9))
+    at_500, at_1000, at_2000 = (int(prices.le(price).sum()) for price in (500e6, 1e9, BUDGET_CEILING))
     ranges = [label for label, _, _ in BUDGET_TIERS]
     gains = [int((prices.gt(low) & prices.le(high)).sum()) for _, low, high in BUDGET_TIERS]
     with st.container(key="insight-budget"):
@@ -781,22 +784,25 @@ def render_findings(market):
             marker_color=colors, text=labels, textposition="auto", insidetextanchor="end",
             insidetextfont=dict(color="#151A1E"),
             hovertemplate="%{y} · %{text}<extra></extra>",
-        )), 330)
+        )), 90 + 46 * len(ranges))
         fig.update_layout(margin=dict(l=12, r=16, t=12, b=30))
         fig.update_xaxes(range=[0, max(1, max(gains) * 1.35)], rangemode="tozero")
         fig.update_yaxes(autorange="reversed", showgrid=False)
         st.plotly_chart(fig, key="budget-gains", theme=None, config={"displayModeBar": False},
-                        alt="Tambahan listing pada setiap kenaikan anggaran Rp250 juta, dari Rp0 sampai Rp1 miliar")
+                        alt="Tambahan listing pada setiap kenaikan anggaran Rp250 juta, dari Rp0 sampai Rp2 miliar")
         st.caption(f"Sampai Rp500 juta ada {number(at_500)} listing ({percent(at_500 / len(market))} dari semua listing). "
-                   f"Sampai Rp1 miliar jumlahnya menjadi {number(at_1000)} ({percent(at_1000 / len(market))}).")
+                   f"Sampai Rp1 miliar jumlahnya menjadi {number(at_1000)} ({percent(at_1000 / len(market))}) "
+                   f"dan sampai Rp2 miliar {number(at_2000)} ({percent(at_2000 / len(market))}). "
+                   f"Sebanyak {number(len(market) - at_2000)} listing di atas Rp2 miliar tidak ditampilkan.")
     render_budget_ranking(market, 0, 500e6, "Pilihan terbanyak Rp0–500 juta", "")
     render_budget_ranking(market, 500e6, 1e9, "Pilihan terbanyak Rp500 juta–Rp1 miliar", "-mid")
+    render_budget_ranking(market, 1e9, BUDGET_CEILING, "Pilihan terbanyak Rp1–2 miliar", "-high")
     with st.container(key="insight-tiers"):
         st.subheader("Seperti apa rumah di tiap rentang anggaran")
         st.table(tier_profile(market), hide_index=True, border="horizontal")
         st.caption("Rentang tidak tumpang tindih. Luas dan jumlah kamar dihitung dari listing dengan nilai valid saja.")
     with st.container(key="insight-sqm"):
-        st.subheader("Harga per m² di bawah Rp1 miliar")
+        st.subheader("Harga per m² di bawah Rp2 miliar")
         render_price_per_sqm(market)
     with st.container(key="insight-notes"):
         st.subheader("Catatan membaca temuan")
@@ -804,6 +810,8 @@ def render_findings(market):
         st.caption(f"Sumber: {DATA_SOURCE_NAME}, data dikumpulkan pada {DATA_SCRAPE_DATE}. "
                    "Harga adalah harga penawaran, bukan harga transaksi.")
         st.caption(coverage_note(market))
+        st.caption(f"Temuan mencakup listing sampai Rp2 miliar ({percent(at_2000 / len(market))} dari semua listing). "
+                   f"{number(len(market) - at_2000)} listing di atas itu tidak dibahas.")
         st.caption(f"{number(missing_area)} listing tanpa luas bangunan valid tidak ikut dihitung pada luas "
                    "dan harga per m².")
     st.markdown(f"**Saran:** Pilih wilayah dengan banyak opsi dalam anggaran, lalu bandingkan rumah yang luasnya serupa. "
