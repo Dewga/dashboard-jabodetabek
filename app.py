@@ -695,9 +695,9 @@ def tier_profile(market):
         rows.append({
             "Rentang anggaran": label,
             "Listing": number(len(tier)),
-            "Harga tengah": rupiah(tier.Harga_Rp.median()),
-            "Luas bangunan tengah": area_text(valid("Luas_Bangunan_m2").median()),
-            "Luas tanah tengah": area_text(valid("Luas_Tanah_m2").median()),
+            "Median harga": rupiah(tier.Harga_Rp.median()),
+            "Median luas bangunan": area_text(valid("Luas_Bangunan_m2").median()),
+            "Median luas tanah": area_text(valid("Luas_Tanah_m2").median()),
             "Kamar tidur paling umum": common_value(valid("Kamar_Tidur")),
         })
     return pd.DataFrame(rows)
